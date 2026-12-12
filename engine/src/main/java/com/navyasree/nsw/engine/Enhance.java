@@ -1,0 +1,50 @@
+package com.navyasree.nsw.engine;
+
+/** One-tap photo enhancement before stitching: stretch lightness to the full
+ *  range (1st..99th percentile of the subject), lift the midtones a little so
+ *  faces read well in thread, add vibrance to clothes and jewellery, and tone skin
+ *  down toward soft peach (thread makes skin look more orange than a photo). Tuned
+ *  against a Wilcom photo-stitch of the same picture. */
+final class Enhance {
+    private Enhance() {}
+
+    static void apply(float[] lab, byte[] mask, int n, Settings s) {
+        int[] hist = new int[1001];
+        int cnt = 0;
+        for (int i = 0; i < n; i++) {
+            if (mask != null && (mask[i] & 255) < 128) continue;
+            int b = (int) Math.max(0, Math.min(1000, lab[i * 3] * 10));
+            hist[b]++; cnt++;
+        }
+        if (cnt < 100) return;
+        double lo = pct(hist, cnt, 0.01) / 10.0, hi = pct(hist, cnt, 0.99) / 10.0;
+        if (hi - lo < 20) return;
+        double outLo = Math.min(lo, 4), outHi = hi;      // deepen shadows only; keep highlights natural
+        for (int i = 0; i < n; i++) {
+            double l = lab[i * 3];
+            l = outLo + (l - lo) * (outHi - outLo) / (hi - lo);
+            l = Math.max(0, Math.min(100, l));
+            // midtone lift: strongest at L=50, none at black or white
+            double t = l / 100.0;
+            l += s.enhanceLift * 4 * t * (1 - t);
+            lab[i * 3] = (float) Math.max(0, Math.min(100, l));
+            double a = lab[i * 3 + 1], b = lab[i * 3 + 2];
+            double c = Math.sqrt(a * a + b * b);
+            double boost;
+            if (Palette.isSkin(lab[i * 3], (float) a, (float) b)) {
+                // thread makes skin look more orange than the photo: tone it toward a soft peach
+                boost = s.skinChroma;
+            } else {
+                boost = 1 + s.enhanceVibrance * Math.max(0, 1 - c / 70.0);
+            }
+            lab[i * 3 + 1] = (float) (a * boost);
+            lab[i * 3 + 2] = (float) (b * boost);
+        }
+    }
+
+    private static int pct(int[] h, int cnt, double q) {
+        long target = (long) (cnt * q), acc = 0;
+        for (int i = 0; i < h.length; i++) { acc += h[i]; if (acc > target) return i; }
+        return h.length - 1;
+    }
+}
