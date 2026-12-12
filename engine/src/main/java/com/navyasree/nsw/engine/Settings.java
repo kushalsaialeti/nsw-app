@@ -25,6 +25,8 @@ public class Settings {
     public boolean adaptiveTiles = true;
     /** Edge strength (0..1) above which a tile counts as detail. */
     public double detailEdge = 0.35;
+    /** Pull run ends in by this much in mosaic layers (stops thread spill darkening small tiles), mm. */
+    public double runInsetMm = 0.1;
     /** Shortest run of stitches kept in a blended/mosaic layer, mm. */
     public double minRunMm = 0.9;
     /** Mosaic tile size, mm: the photo is dithered on this grid so each tile is one thread
@@ -90,6 +92,12 @@ public class Settings {
     public double shadowLift = 11.0;       // lightness added to dark tones (peak at L 30)
     public double darkChroma = 0.6;        // chroma of near-black tones
     public double whiteChroma = 0.5;
+    public double tealToGreen = 25;        // degrees blue-teal is turned toward green
+    public double foliageDarken = 18;      // L taken off leaf/flower greens
+    /** Texture pass: patterned areas (brocade, garlands, jewellery) get sharpening and fine tiles. */
+    public boolean textureBoost = true;
+    public double textureSharpen = 0.9;
+    public double textureStd = 7.0;        // local lightness spread (L) that counts as texture
     public boolean legacyVibrance = false;  // v1.4 vibrance formula (used for faces)
     public boolean faceGentleEnhance = true; // faces keep the gentle v1.4 enhancement       // chroma of near-white tones (keeps whites white)
     /** Extra threads for colour groups the palette misses (leaves, stones). */
@@ -128,7 +136,7 @@ public class Settings {
         s.saturation = saturation; s.contrast = contrast; s.sharpen = sharpen;
         s.tieStitches = tieStitches;
         s.autoMinColors = autoMinColors; s.autoMaxColors = autoMaxColors; s.autoTargetDeltaE = autoTargetDeltaE;
-        s.maxTravelOverSewnMm = maxTravelOverSewnMm; s.layerModel = layerModel; s.autoEnhance = autoEnhance; s.enhanceLift = enhanceLift; s.enhanceVibrance = enhanceVibrance; s.skinChroma = skinChroma; s.shadowLift = shadowLift; s.darkChroma = darkChroma; s.whiteChroma = whiteChroma; s.legacyVibrance = legacyVibrance; s.faceGentleEnhance = faceGentleEnhance; s.rescueColors = rescueColors; s.rescueDeltaE = rescueDeltaE; s.rescueShare = rescueShare; s.mixMm = mixMm; s.ditherNoise = ditherNoise; s.ditherCandidates = ditherCandidates; s.tileMm = tileMm; s.minRunMm = minRunMm; s.threadWidthMm = threadWidthMm; s.adaptiveTiles = adaptiveTiles; s.faceBoost = faceBoost; s.faceSharpen = faceSharpen; s.faceMaxLift = faceMaxLift; s.faceMixPasses = faceMixPasses; s.faceLocalContrast = faceLocalContrast; s.faceColorWeight = faceColorWeight; s.faceTileMm = faceTileMm; s.faceStitchMm = faceStitchMm; s.faceMinRunMm = faceMinRunMm; s.faceInsetMm = faceInsetMm; s.faceTravelOwn = faceTravelOwn; s.detailEdge = detailEdge; s.ditherSegMm = ditherSegMm;
+        s.maxTravelOverSewnMm = maxTravelOverSewnMm; s.layerModel = layerModel; s.autoEnhance = autoEnhance; s.enhanceLift = enhanceLift; s.enhanceVibrance = enhanceVibrance; s.skinChroma = skinChroma; s.shadowLift = shadowLift; s.darkChroma = darkChroma; s.whiteChroma = whiteChroma; s.tealToGreen = tealToGreen; s.foliageDarken = foliageDarken; s.textureBoost = textureBoost; s.textureSharpen = textureSharpen; s.textureStd = textureStd; s.legacyVibrance = legacyVibrance; s.faceGentleEnhance = faceGentleEnhance; s.rescueColors = rescueColors; s.rescueDeltaE = rescueDeltaE; s.rescueShare = rescueShare; s.mixMm = mixMm; s.ditherNoise = ditherNoise; s.ditherCandidates = ditherCandidates; s.tileMm = tileMm; s.minRunMm = minRunMm; s.runInsetMm = runInsetMm; s.threadWidthMm = threadWidthMm; s.adaptiveTiles = adaptiveTiles; s.faceBoost = faceBoost; s.faceSharpen = faceSharpen; s.faceMaxLift = faceMaxLift; s.faceMixPasses = faceMixPasses; s.faceLocalContrast = faceLocalContrast; s.faceColorWeight = faceColorWeight; s.faceTileMm = faceTileMm; s.faceStitchMm = faceStitchMm; s.faceMinRunMm = faceMinRunMm; s.faceInsetMm = faceInsetMm; s.faceTravelOwn = faceTravelOwn; s.detailEdge = detailEdge; s.ditherSegMm = ditherSegMm;
         return s;
     }
 }

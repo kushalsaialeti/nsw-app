@@ -37,6 +37,45 @@ final class Faces {
         return face;
     }
 
+    /** Patterned areas (local lightness spread over ~1.5 mm above stdThr), outside faces. */
+    static boolean[] texture(float[] lab, boolean[] fg, boolean[] face, int w, int h, double cellMm, double stdThr) {
+        int n = w * h;
+        float[] L = new float[n], L2 = new float[n];
+        for (int i = 0; i < n; i++) { L[i] = lab[i * 3]; L2[i] = L[i] * L[i]; }
+        int r = Math.max(1, (int) Math.round(0.75 / cellMm));
+        float[] m = Filters.boxBlur(L, w, h, r), m2 = Filters.boxBlur(L2, w, h, r);
+        boolean[] t = new boolean[n];
+        boolean any = false;
+        for (int i = 0; i < n; i++) {
+            double var = m2[i] - m[i] * m[i];
+            t[i] = fg[i] && (face == null || !face[i]) && var > stdThr * stdThr;
+            any |= t[i];
+        }
+        if (!any) return null;
+        // smooth the mask: close small gaps, drop specks
+        int rr = Math.max(1, (int) Math.round(1.0 / cellMm));
+        t = erode(Fill.dilate(t, w, h, rr), w, h, rr);
+        for (int i = 0; i < n; i++) t[i] &= fg[i] && (face == null || !face[i]);
+        return t;
+    }
+
+    /** Two-sided unsharp mask (0.5 mm) inside patterned areas, limited to +-12 L. */
+    static void sharpenTexture(float[] lab, boolean[] tex, int w, int h, double cellMm, double amount) {
+        int n = w * h;
+        float[] L = new float[n];
+        for (int i = 0; i < n; i++) L[i] = lab[i * 3];
+        int r = Math.max(1, (int) Math.round(0.5 / cellMm));
+        float[] b = Filters.boxBlur(Filters.boxBlur(L, w, h, r), w, h, r);
+        for (int i = 0; i < n; i++) {
+            if (!tex[i]) continue;
+            double d = amount * (L[i] - b[i]);
+            // bright flowers (jasmine): add bud texture but don't grey them down
+            double lo = L[i] > 75 ? -5 : -12;
+            d = Math.max(lo, Math.min(12, d));
+            lab[i * 3] = (float) Math.max(0, Math.min(100, L[i] + d));
+        }
+    }
+
     static boolean[] erode(boolean[] m, int w, int h, int r) {
         boolean[] inv = new boolean[m.length];
         for (int i = 0; i < m.length; i++) inv[i] = !m[i];

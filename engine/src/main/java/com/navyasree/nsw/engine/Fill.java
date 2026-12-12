@@ -83,6 +83,7 @@ final class Fill {
                     else if (!in && !Double.isNaN(runStart)) {
                         double ue = u - step;
                         double mr = minRun, rs = runStart, re = ue;
+                        if (top && s.runInsetMm > 0) { rs += s.runInsetMm; re -= s.runInsetMm; }
                         if (face != null && top) {
                             double um = (runStart + ue) / 2, fx = um * ca - v * sa, fy = um * sa + v * ca;
                             int fgx = (int) (fx / cell), fgy = (int) (fy / cell);
@@ -90,7 +91,7 @@ final class Fill {
                                 mr = s.faceMinRunMm;
                                 // pull the ends in so the thread's width does not spill over the
                                 // neighbouring tiles (short runs on faces would otherwise darken them)
-                                rs += s.faceInsetMm; re -= s.faceInsetMm;
+                                rs = runStart + s.faceInsetMm; re = ue - s.faceInsetMm;
                             }
                         }
                         if (re - rs >= mr) runs.add(new Run(k, v, rs, re));

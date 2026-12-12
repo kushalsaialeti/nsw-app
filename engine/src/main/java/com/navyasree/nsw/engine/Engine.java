@@ -71,6 +71,7 @@ public final class Engine {
         // it shape); clothes, hair and flowers get the stronger one. Both are computed here and
         // the face version is put back once faces are found.
         float[] labFace = null;
+        float[] labRaw = lab.clone();     // the mask is refined on the photo's own colours
         if (s.autoEnhance) {
             if (s.faceBoost && s.faceGentleEnhance) {
                 labFace = lab.clone();
@@ -81,7 +82,7 @@ public final class Engine {
         boolean[] fg;
         if (useMask) {
             p.update("Cutting out the people", 15);
-            fg = MaskRefine.refine(g.mask, lab, gw, gh, s.cellMm);
+            fg = MaskRefine.refine(g.mask, labRaw, gw, gh, s.cellMm);
         } else {
             fg = new boolean[n];
             Arrays.fill(fg, true);
@@ -103,6 +104,12 @@ public final class Engine {
         if (face != null) {
             p.update("Sharpening faces", 17);
             Faces.sharpen(lab, face, gw, gh, s.cellMm, s.faceSharpen, s.faceLocalContrast, s.faceMaxLift);
+            for (int i = 0; i < n; i++) L[i] = lab[i * 3];
+        }
+        boolean[] texture = s.textureBoost ? Faces.texture(lab, fg, face, gw, gh, s.cellMm, s.textureStd) : null;
+        if (texture != null) {
+            p.update("Sharpening patterns and flowers", 18);
+            Faces.sharpenTexture(lab, texture, gw, gh, s.cellMm, s.textureSharpen);
             for (int i = 0; i < n; i++) L[i] = lab[i * 3];
         }
         float[] detail = Filters.edgeStrength(L, gw, gh);
@@ -145,6 +152,7 @@ public final class Engine {
         int bgIdx = bgThread ? kFg : -1;
 
         if (s.layerModel == 2) {
+            Dithered.texture = texture;
             Result r2 = Dithered.stitch(g, lab, fg, face, pal, kFg, bgIdx, bgThread, gw, gh, s, p);
             r2.millis = System.currentTimeMillis() - t0;
             p.update("Done", 100);

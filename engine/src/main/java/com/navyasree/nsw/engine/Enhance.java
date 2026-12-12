@@ -53,8 +53,28 @@ final class Enhance {
                         ? 1 + s.enhanceVibrance * Math.max(0, 1 - c / 70.0)
                         : 1 + s.enhanceVibrance * Math.max(0, 1 - c / 90.0) * (1 - warmYellow);
             }
-            lab[i * 3 + 1] = (float) (a * boost);
-            lab[i * 3 + 2] = (float) (b * boost);
+            a *= boost; b *= boost;
+            if (!skin && s.tealToGreen > 0 && c > 4) {
+                // blue-teal fabrics read greener in thread (and in the Wilcom stitch-out):
+                // rotate hues around 235 degrees toward 200
+                double hue = Math.toDegrees(Math.atan2(b, a));
+                if (hue < 0) hue += 360;
+                // only clearly coloured teal (the kurta), not dull blue-teal brocade (the jacket)
+                double wgt = Math.max(0, 1 - Math.abs(hue - 232) / 40.0) * Math.max(0, Math.min(1, (c - 9) / 6.0));
+                if (wgt > 0) {
+                    double nh = Math.toRadians(hue - s.tealToGreen * wgt), cc = Math.hypot(a, b);
+                    a = cc * Math.cos(nh); b = cc * Math.sin(nh);
+                }
+            }
+            if (!skin && s.foliageDarken > 0 && c > 8) {
+                // leaves and flower greens (hue ~90-130): a little darker, so bunches stand out
+                double hue = Math.toDegrees(Math.atan2(b, a));
+                if (hue < 0) hue += 360;
+                double wgt = Math.max(0, 1 - Math.abs(hue - 100) / 28.0);
+                if (wgt > 0 && lab[i * 3] > 35) lab[i * 3] = (float) Math.max(0, lab[i * 3] - s.foliageDarken * wgt);
+            }
+            lab[i * 3 + 1] = (float) a;
+            lab[i * 3 + 2] = (float) b;
         }
     }
 
@@ -66,6 +86,8 @@ final class Enhance {
         f.legacyVibrance = true;
         f.whiteChroma = 1.0;
         f.darkChroma = 1.0;
+        f.tealToGreen = 0;
+        f.foliageDarken = 0;
         return f;
     }
 

@@ -18,6 +18,9 @@ import java.util.Arrays;
 final class Dithered {
     private Dithered() {}
 
+    /** Patterned areas (set by the engine): dithered on the fine tile grid like faces. */
+    static boolean[] texture;
+
     private static final double[] ANGLES = {45, 135, 0, 90, 22.5, 112.5, 67.5, 157.5, 30, 120, 60, 150};
 
     static Engine.Result stitch(RgbImage g, float[] lab, boolean[] fg, boolean[] face, float[] pal, int kFg, int bgIdx,
@@ -45,6 +48,9 @@ final class Dithered {
                         for (int y = ty * tile; y < Math.min(gh, ty * tile + tile); y++)
                             for (int x = tx * tile; x < Math.min(gw, tx * tile + tile); x++) mx = Math.max(mx, edge[y * gw + x]);
                         boolean inFace = false;
+                        if (texture != null)
+                            for (int y = ty * tile; y < Math.min(gh, ty * tile + tile) && !inFace; y++)
+                                for (int x = tx * tile; x < Math.min(gw, tx * tile + tile); x++) if (texture[y * gw + x]) { inFace = true; break; }
                         if (face != null)
                             for (int y = ty * tile; y < Math.min(gh, ty * tile + tile) && !inFace; y++)
                                 for (int x = tx * tile; x < Math.min(gw, tx * tile + tile); x++) if (face[y * gw + x]) { inFace = true; break; }
