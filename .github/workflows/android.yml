@@ -71,7 +71,7 @@ jobs:
       - name: Convert a picture on an Android emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 30
+          api-level: 29
           arch: x86_64
           ram-size: 4096M
           disk-size: 4096M
@@ -104,5 +104,5 @@ jobs:
           body: |
             NSW app (Navyasree Software) build ${{ github.run_number }} from ${{ github.sha }}.
             Download **NSW-app.apk** on your Android phone and open it to install.
-            Passed the engine self-test and a conversion test on an Android 11 emulator.
+            Passed the engine self-test and a conversion test on an Android 10 emulator.
           files: out/NSW-app.apk
