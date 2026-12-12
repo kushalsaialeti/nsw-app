@@ -37,7 +37,7 @@ final class Fill {
         double minRun = top ? 0.9 : 0.3;
         List<List<Run>> regions = new ArrayList<>();
         for (int id = 0; id < comps.count; id++) {
-            if (area[id] < (top ? minPx * 2 : minPx)) continue;
+            if (area[id] < (top ? minPx * s.topIslandFactor : minPx)) continue;
             int x0 = comps.bbox[id * 4], y0 = comps.bbox[id * 4 + 1];
             int x1 = comps.bbox[id * 4 + 2] + 1, y1 = comps.bbox[id * 4 + 3] + 1;
             double vmin = Double.MAX_VALUE, vmax = -Double.MAX_VALUE, umin = Double.MAX_VALUE, umax = -Double.MAX_VALUE;
@@ -130,8 +130,14 @@ final class Fill {
         SpatialIndex idx = new SpatialIndex(ex, ey, 6.0);
         boolean[] done = new boolean[n];
         double px = em.hasPos() ? em.x() : ex[0], py = em.hasPos() ? em.y() : ey[0];
+        int[] cand = new int[12];
         for (int k = 0; k < n; k++) {
-            int e = idx.nearest(px, py);
+            // prefer the nearest chain we can reach without a trim (short hop or hidden travel)
+            int cn = idx.kNearest(px, py, cand, s.maxTravelMm);
+            int e = -1;
+            for (int q = 0; q < cn && e < 0; q++)
+                if (!em.hasPos() || em.canTravel(px, py, ex[cand[q]], ey[cand[q]])) e = cand[q];
+            if (e < 0) e = cn > 0 ? cand[0] : idx.nearest(px, py);
             int ci = e / 2;
             boolean reverse = (e & 1) == 1;
             done[ci] = true;
@@ -228,6 +234,38 @@ final class Fill {
         }
 
         void remove(int i) { if (alive[i]) { alive[i] = false; aliveCount--; } }
+
+        /** Up to out.length nearest live points within maxD, closest first. Returns count. */
+        int kNearest(double px, double py, int[] out, double maxD) {
+            int k = out.length, cnt = 0;
+            double[] dd = new double[k];
+            int cx = Math.max(0, Math.min(gw - 1, (int) ((px - ox) / cs)));
+            int cy = Math.max(0, Math.min(gh - 1, (int) ((py - oy) / cs)));
+            int maxR = (int) Math.ceil(maxD / cs) + 1;
+            for (int r = 0; r <= maxR; r++) {
+                if (cnt == k && (r - 1) * cs > Math.sqrt(dd[k - 1])) break;
+                for (int yy = cy - r; yy <= cy + r; yy++) {
+                    if (yy < 0 || yy >= gh) continue;
+                    for (int xx = cx - r; xx <= cx + r; xx++) {
+                        if (xx < 0 || xx >= gw) continue;
+                        if (Math.max(Math.abs(xx - cx), Math.abs(yy - cy)) != r) continue;
+                        int c = yy * gw + xx;
+                        for (int m = 0; m < cellCount[c]; m++) {
+                            int i = cells[c][m];
+                            if (!alive[i]) continue;
+                            double d = (x[i] - px) * (x[i] - px) + (y[i] - py) * (y[i] - py);
+                            if (d > maxD * maxD) continue;
+                            if (cnt < k) { cnt++; }
+                            else if (d >= dd[k - 1]) continue;
+                            int pos = cnt - 1;
+                            while (pos > 0 && dd[pos - 1] > d) { dd[pos] = dd[pos - 1]; out[pos] = out[pos - 1]; pos--; }
+                            dd[pos] = d; out[pos] = i;
+                        }
+                    }
+                }
+            }
+            return cnt;
+        }
 
         int nearest(double px, double py) {
             int cx = Math.max(0, Math.min(gw - 1, (int) ((px - ox) / cs)));

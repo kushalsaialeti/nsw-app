@@ -10,7 +10,32 @@ final class Emitter {
     private boolean needJump = true;
     private double x, y, lx, ly;  // current and previous needle position
 
+    // cells where a travel line is hidden (own colour, or sewn over later by a darker thread)
+    private boolean[] hide; private int gw, gh; private double cell;
+    int travels, jumps, trims;
+
     Emitter(Pattern p, Settings s) { this.p = p; this.s = s; }
+
+    void setHiddenArea(boolean[] hide, int gw, int gh, double cell) {
+        this.hide = hide; this.gw = gw; this.gh = gh; this.cell = cell;
+    }
+
+    boolean canTravel(double x0, double y0, double x1, double y1) {
+        double d = Math.hypot(x1 - x0, y1 - y0);
+        return d <= s.connectMm || (d <= s.maxTravelMm && hiddenPath(x0, y0, x1, y1));
+    }
+
+    private boolean hiddenPath(double x0, double y0, double x1, double y1) {
+        if (hide == null) return false;
+        double d = Math.hypot(x1 - x0, y1 - y0);
+        int n = (int) Math.ceil(d / (cell * 0.75));
+        for (int k = 1; k < n; k++) {
+            double x = x0 + (x1 - x0) * k / n, y = y0 + (y1 - y0) * k / n;
+            int gx = (int) (x / cell), gy = (int) (y / cell);
+            if (gx < 0 || gy < 0 || gx >= gw || gy >= gh || !hide[gy * gw + gx]) return false;
+        }
+        return true;
+    }
 
     boolean hasPos() { return has; }
     double x() { return x; }
@@ -20,7 +45,11 @@ final class Emitter {
         double d = has ? Math.hypot(nx - x, ny - y) : Double.MAX_VALUE;
         if (!needJump && d < 1e-3) return;
         if (!needJump && d <= s.connectMm) { stitchTo(nx, ny); return; }
-        if (has && !needJump && d > s.trimMm) { tieOff(); p.add(Pattern.TRIM, x, y); }
+        if (!needJump && d <= s.maxTravelMm && hiddenPath(x, y, nx, ny)) {
+            travels++; stitchTo(nx, ny); return;
+        }
+        jumps++;
+        if (has && !needJump && d > s.trimMm) { tieOff(); p.add(Pattern.TRIM, x, y); trims++; }
         p.add(Pattern.JUMP, nx, ny);
         lx = x; ly = y; x = nx; y = ny; has = true;
         boolean trimmed = needJump || d > s.trimMm;

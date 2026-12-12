@@ -108,7 +108,7 @@ public final class Engine {
             base[i] = (byte) lighter;
             if (wDark > 0.06) { top[i] = (byte) darker; topW[i] = (float) wDark; }
         }
-        Regions.majority(base, fg, gw, gh, 2);
+        Regions.majority(base, fg, gw, gh, s.smoothPasses);
         int minPx = (int) Math.max(1, s.minRegionMm2 / (s.cellMm * s.cellMm));
         Regions.mergeSmall(base, fg, gw, gh, minPx);
         // a pixel's top thread must stay darker than its (possibly changed) base
@@ -129,6 +129,10 @@ public final class Engine {
             return Float.compare(palF[y * 3], palF[x * 3]);
         });
 
+        int[] rank = new int[256];
+        java.util.Arrays.fill(rank, -1);
+        for (int oi = 0; oi < kAll; oi++) rank[order[oi]] = oi;
+
         // ---- stitches ----
         Pattern pat = new Pattern();
         Emitter em = new Emitter(pat, s);
@@ -148,12 +152,21 @@ public final class Engine {
                 if (anyT) cov = Filters.boxBlur(Filters.boxBlur(cov, gw, gh, 1), gw, gh, 1);
             }
             if (!anyB && !anyT) continue;
+            // where may this thread travel unseen? its own area, plus anything a later
+            // (darker) thread will cover at full density
+            boolean[] hide = new boolean[n];
+            for (int i = 0; i < n; i++) {
+                int bi = base[i] & 255;
+                hide[i] = bm[i] || (anyT && cov[i] > 0.3f) || (bi != 255 && rank[bi] > oi);
+            }
+            em.setHiddenArea(Fill.dilate(hide, gw, gh, 1), gw, gh, cell);
             int rgb = ColorLab.toRgb(pal[c * 3], pal[c * 3 + 1], pal[c * 3 + 2]);
             stop++;
             pat.threads.add(new Pattern.Thread(rgb, String.format("%03d", stop),
                     c == bgIdx ? "Background" : String.format("#%06X", rgb)));
             if (stop > 1) em.colorChange();
             double ang = ANGLES[oi % ANGLES.length];
+            int tr0 = em.trims, j0 = em.jumps, v0 = em.travels;
             if (anyB) {
                 Fill.fill(em, bm, null, gw, gh, cell, ang, s.rowSpacingMm, s, oi * 0.37, minPx);
             }
@@ -162,6 +175,9 @@ public final class Engine {
                 for (int i = 0; i < n; i++) tm[i] = cov[i] > 0.07f;
                 Fill.fill(em, tm, cov, gw, gh, cell, ang + 90, s.topRowSpacingMm, s, oi * 0.61 + 0.5, minPx);
             }
+            if (System.getProperty("nsw.debug") != null)
+                System.out.printf("stop %2d L=%5.1f base=%b top=%b trims=%d jumps=%d travels=%d%n", stop, pal[c * 3],
+                        anyB, anyT, em.trims - tr0, em.jumps - j0, em.travels - v0);
         }
         em.finish();
         // centre the design on (0,0)
