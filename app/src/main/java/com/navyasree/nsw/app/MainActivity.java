@@ -29,6 +29,7 @@ import com.google.android.material.materialswitch.MaterialSwitch;
 import com.google.android.material.progressindicator.LinearProgressIndicator;
 import com.google.android.material.slider.Slider;
 import com.google.android.material.textfield.TextInputEditText;
+import com.navyasree.nsw.R;
 import com.navyasree.nsw.engine.Pattern;
 import com.navyasree.nsw.engine.Settings;
 import com.navyasree.nsw.engine.Stats;
