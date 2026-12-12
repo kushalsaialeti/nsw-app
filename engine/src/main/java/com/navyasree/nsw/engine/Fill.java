@@ -18,6 +18,11 @@ final class Fill {
 
     private static final int[] BAYER8 = {0, 4, 2, 6, 1, 5, 3, 7};
 
+    /** Face area (grid) for the layer being sewn; runs inside get shorter stitches. Set by the caller. */
+    static boolean[] face;
+    static int faceW;
+    static double faceCell;
+
     static final class Run {
         final int row; final double v, u0, u1;
         Run(int row, double v, double u0, double u1) { this.row = row; this.v = v; this.u0 = u0; this.u1 = u1; }
@@ -26,6 +31,7 @@ final class Fill {
     static void fill(Emitter em, boolean[] mask, float[] cov, int gw, int gh, double cell,
                      double angleDeg, double spacing, Settings s, double seed, int minPx) {
         boolean top = cov != null;
+        faceW = gw; faceCell = cell;
         // join nearby islands of the same layer into one region (gaps < ~1 mm)
         boolean[] joined = dilate(mask, gw, gh, top ? 4 : 2);
         Regions.Components comps = Regions.label(joined, gw, gh);
@@ -76,7 +82,18 @@ final class Fill {
                     if (in && Double.isNaN(runStart)) runStart = u;
                     else if (!in && !Double.isNaN(runStart)) {
                         double ue = u - step;
-                        if (ue - runStart >= minRun) runs.add(new Run(k, v, runStart, ue));
+                        double mr = minRun, rs = runStart, re = ue;
+                        if (face != null && top) {
+                            double um = (runStart + ue) / 2, fx = um * ca - v * sa, fy = um * sa + v * ca;
+                            int fgx = (int) (fx / cell), fgy = (int) (fy / cell);
+                            if (fgx >= 0 && fgy >= 0 && fgx < gw && fgy < gh && face[fgy * gw + fgx]) {
+                                mr = s.faceMinRunMm;
+                                // pull the ends in so the thread's width does not spill over the
+                                // neighbouring tiles (short runs on faces would otherwise darken them)
+                                rs += s.faceInsetMm; re -= s.faceInsetMm;
+                            }
+                        }
+                        if (re - rs >= mr) runs.add(new Run(k, v, rs, re));
                         runStart = Double.NaN;
                     }
                 }
@@ -159,10 +176,15 @@ final class Fill {
 
     private static void sewChain(Emitter em, Run[] c, boolean reverse, double ca, double sa, Settings s, double seed) {
         int m = c.length;
-        double L = s.stitchMm;
         for (int q = 0; q < m; q++) {
             int k = reverse ? m - 1 - q : q;
             Run r = c[k];
+            double L = s.stitchMm;
+            if (face != null) {
+                double um = (r.u0 + r.u1) / 2, fx = um * ca - r.v * sa, fy = um * sa + r.v * ca;
+                int fgx = (int) (fx / faceCell), fgy = (int) (fy / faceCell);
+                if (fgx >= 0 && fgy >= 0 && fgx < faceW && fgy * faceW + fgx < face.length && face[fgy * faceW + fgx]) L = s.faceStitchMm;
+            }
             boolean forward = (k % 2 == 0) != reverse;
             double a = forward ? r.u0 : r.u1, b = forward ? r.u1 : r.u0;
             emit(em, a, r.v, ca, sa, true);

@@ -76,7 +76,14 @@ public final class Engine {
             fg = new boolean[n];
             Arrays.fill(fg, true);
         }
+        boolean[] face = s.faceBoost ? Faces.detect(lab, fg, gw, gh, s.cellMm) : null;
+        if (face != null) {
+            p.update("Sharpening faces", 17);
+            Faces.sharpen(lab, face, gw, gh, s.cellMm, s.faceSharpen, s.faceLocalContrast, s.faceMaxLift);
+            for (int i = 0; i < n; i++) L[i] = lab[i * 3];
+        }
         float[] detail = Filters.edgeStrength(L, gw, gh);
+        if (face != null) for (int i = 0; i < n; i++) if (face[i]) detail[i] = Math.max(detail[i], (float) s.faceColorWeight);
 
         // ---- palette ----
         boolean bgThread = useMask && s.stitchBackground;
@@ -109,7 +116,7 @@ public final class Engine {
         int bgIdx = bgThread ? kFg : -1;
 
         if (s.layerModel == 2) {
-            Result r2 = Dithered.stitch(g, lab, fg, pal, kFg, bgIdx, bgThread, gw, gh, s, p);
+            Result r2 = Dithered.stitch(g, lab, fg, face, pal, kFg, bgIdx, bgThread, gw, gh, s, p);
             r2.millis = System.currentTimeMillis() - t0;
             p.update("Done", 100);
             return r2;

@@ -20,7 +20,7 @@ final class Dithered {
 
     private static final double[] ANGLES = {45, 135, 0, 90, 22.5, 112.5, 67.5, 157.5, 30, 120, 60, 150};
 
-    static Engine.Result stitch(RgbImage g, float[] lab, boolean[] fg, float[] pal, int kFg, int bgIdx,
+    static Engine.Result stitch(RgbImage g, float[] lab, boolean[] fg, boolean[] face, float[] pal, int kFg, int bgIdx,
                                 boolean bgThread, int gw, int gh, Settings s, Engine.Progress p) {
         int n = gw * gh;
         int kAll = kFg + (bgThread ? 1 : 0);
@@ -31,7 +31,7 @@ final class Dithered {
             // mosaic: dither on a tile grid so each tile is one thread; where the photo has
             // fine detail (eyes, lips, jewellery, edges) use tiles half that size
             byte[] coarse = tileDither(lab, fg, pal, kFg, gw, gh, tile, s);
-            int fine = Math.max(1, tile / 2);
+            int fine = Math.max(1, (int) Math.round(Math.min(s.tileMm / 2, face != null ? s.faceTileMm : 99) / s.cellMm));
             if (s.adaptiveTiles && fine < tile) {
                 byte[] fineL = tileDither(lab, fg, pal, kFg, gw, gh, fine, s);
                 float[] L = new float[n];
@@ -44,7 +44,11 @@ final class Dithered {
                         float mx = 0;
                         for (int y = ty * tile; y < Math.min(gh, ty * tile + tile); y++)
                             for (int x = tx * tile; x < Math.min(gw, tx * tile + tile); x++) mx = Math.max(mx, edge[y * gw + x]);
-                        if (mx < (float) s.detailEdge) continue;
+                        boolean inFace = false;
+                        if (face != null)
+                            for (int y = ty * tile; y < Math.min(gh, ty * tile + tile) && !inFace; y++)
+                                for (int x = tx * tile; x < Math.min(gw, tx * tile + tile); x++) if (face[y * gw + x]) { inFace = true; break; }
+                        if (mx < (float) s.detailEdge && !inFace) continue;
                         for (int y = ty * tile; y < Math.min(gh, ty * tile + tile); y++)
                             for (int x = tx * tile; x < Math.min(gw, tx * tile + tile); x++) lbl[y * gw + x] = fineL[y * gw + x];
                     }
@@ -73,6 +77,7 @@ final class Dithered {
 
         Pattern pat = new Pattern();
         Emitter em = new Emitter(pat, s);
+        em.face = face;
         double cell = s.cellMm;
         int stop = 0;
         for (int oi = 0; oi < kAll; oi++) {
@@ -99,12 +104,16 @@ final class Dithered {
                 hide[i] = d[i] > (float) s.travelCoverage || later[i];
             }
             em.setHiddenArea(Fill.dilate(hide, gw, gh, s.travelDilate), later, gw, gh, cell);
+            boolean[] own = new boolean[n];
+            for (int i = 0; i < n; i++) own[i] = d[i] >= (float) s.faceTravelOwn;
+            em.ownStrong = own;
             int rgb = ColorLab.toRgb(pal[c * 3], pal[c * 3 + 1], pal[c * 3 + 2]);
             stop++;
             pat.threads.add(new Pattern.Thread(rgb, String.format("%03d", stop),
                     c == bgIdx ? "Background" : String.format("#%06X", rgb)));
             if (stop > 1) em.colorChange();
             int tr0 = em.trims, j0 = em.jumps, v0 = em.travels;
+            Fill.face = face;
             Fill.fill(em, dom, d, gw, gh, cell, ANGLES[oi % ANGLES.length], s.rowSpacingMm, s, oi * 0.37,
                     Math.max(1, minPx / Math.max(1, s.topIslandFactor)));
             if (System.getProperty("nsw.debug") != null)
