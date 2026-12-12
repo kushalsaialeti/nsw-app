@@ -67,7 +67,17 @@ public final class Engine {
             lab[i * 3 + 1] *= (float) s.saturation;
             lab[i * 3 + 2] *= (float) s.saturation;
         }
-        if (s.autoEnhance) Enhance.apply(lab, useMask ? g.mask : null, n, s);
+        // faces get the gentle v1.4 enhancement (no shadow lift: a face's shadows are what give
+        // it shape); clothes, hair and flowers get the stronger one. Both are computed here and
+        // the face version is put back once faces are found.
+        float[] labFace = null;
+        if (s.autoEnhance) {
+            if (s.faceBoost && s.faceGentleEnhance) {
+                labFace = lab.clone();
+                Enhance.apply(labFace, useMask ? g.mask : null, n, Enhance.faceSettings(s));
+            }
+            Enhance.apply(lab, useMask ? g.mask : null, n, s);
+        }
         boolean[] fg;
         if (useMask) {
             p.update("Cutting out the people", 15);
@@ -76,7 +86,20 @@ public final class Engine {
             fg = new boolean[n];
             Arrays.fill(fg, true);
         }
-        boolean[] face = s.faceBoost ? Faces.detect(lab, fg, gw, gh, s.cellMm) : null;
+        boolean[] face = s.faceBoost ? Faces.detect(labFace != null ? labFace : lab, fg, gw, gh, s.cellMm) : null;
+        if (face != null && labFace != null) {
+            // soft 2 mm hand-over between the face and the rest, so no seam shows
+            float[] wgt = new float[n];
+            for (int i = 0; i < n; i++) wgt[i] = face[i] ? 1f : 0f;
+            int rr = Math.max(1, (int) Math.round(1.0 / s.cellMm));
+            wgt = Filters.boxBlur(Filters.boxBlur(wgt, gw, gh, rr), gw, gh, rr);
+            for (int i = 0; i < n; i++) {
+                float t = wgt[i];
+                if (t <= 0f) continue;
+                for (int c = 0; c < 3; c++) lab[i * 3 + c] = lab[i * 3 + c] * (1 - t) + labFace[i * 3 + c] * t;
+            }
+            for (int i = 0; i < n; i++) L[i] = lab[i * 3];
+        }
         if (face != null) {
             p.update("Sharpening faces", 17);
             Faces.sharpen(lab, face, gw, gh, s.cellMm, s.faceSharpen, s.faceLocalContrast, s.faceMaxLift);

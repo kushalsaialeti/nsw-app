@@ -49,11 +49,24 @@ final class Enhance {
                 // vivid for pinks, reds, purples and teals; yellows and olive greens keep their
                 // own colour (boosting them turns leaves and gold into mustard)
                 double warmYellow = Math.max(0, Math.min(1, (b - 8) / 15.0));
-                boost = 1 + s.enhanceVibrance * Math.max(0, 1 - c / 90.0) * (1 - warmYellow);
+                boost = s.legacyVibrance
+                        ? 1 + s.enhanceVibrance * Math.max(0, 1 - c / 70.0)
+                        : 1 + s.enhanceVibrance * Math.max(0, 1 - c / 90.0) * (1 - warmYellow);
             }
             lab[i * 3 + 1] = (float) (a * boost);
             lab[i * 3 + 2] = (float) (b * boost);
         }
+    }
+
+    /** The gentle enhancement used for faces (v1.4 behaviour). */
+    static Settings faceSettings(Settings s) {
+        Settings f = s.copy();
+        f.shadowLift = 0;
+        f.enhanceVibrance = 0.20;
+        f.legacyVibrance = true;
+        f.whiteChroma = 1.0;
+        f.darkChroma = 1.0;
+        return f;
     }
 
     private static int pct(int[] h, int cnt, double q) {
