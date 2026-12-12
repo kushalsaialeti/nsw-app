@@ -44,6 +44,11 @@ public final class Main {
         try (OutputStream o = new BufferedOutputStream(new FileOutputStream(new File(outDir, base + ".exp")))) {
             ExpWriter.write(r.pattern, o);
         }
+        Worksheet.Info info = new Worksheet.Info();
+        info.designName = base;
+        try (OutputStream o = new BufferedOutputStream(new FileOutputStream(new File(outDir, base + "_worksheet.pdf")))) {
+            Worksheet.write(r.pattern, info, o);
+        }
         Preview pv = Preview.render(r.pattern, 4.0, -1, 0xFAFAF8);
         save(pv, new File(outDir, base + "_preview.png"));
         System.out.println("done in " + r.millis + " ms, commands " + r.pattern.size());
