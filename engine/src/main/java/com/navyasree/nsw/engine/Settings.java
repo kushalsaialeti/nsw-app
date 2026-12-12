@@ -14,9 +14,19 @@ public class Settings {
     public int layerModel = 2;
     /** Length of the irregular dither segments along a row, mm (0 = whole-row dithering). */
     public double ditherSegMm = 1.0;
+    /** Dithering may only mix the threads this close to each pixel's true colour (count). */
+    public int ditherCandidates = 3;
     /** Random lightness noise added before dithering (ΔE units): blends neighbouring tones
      *  into each other so skin shades smoothly instead of in flat bands. */
     public double ditherNoise = 0.0;
+    /** Width of a sewn 40-weight thread, mm (used to correct density for overlap). */
+    public double threadWidthMm = 0.42;
+    /** Use half-size tiles where the photo has fine detail. */
+    public boolean adaptiveTiles = true;
+    /** Edge strength (0..1) above which a tile counts as detail. */
+    public double detailEdge = 0.35;
+    /** Shortest run of stitches kept in a blended/mosaic layer, mm. */
+    public double minRunMm = 0.9;
     /** Mosaic tile size, mm: the photo is dithered on this grid so each tile is one thread
      *  (0 = dither on the fine grid). */
     public double tileMm = 1.0;
@@ -46,12 +56,16 @@ public class Settings {
     public double minStitchMm = 0.4;
     /** Moves shorter than this are sewn as travel stitches instead of jumps, mm. */
     public double connectMm = 3.5;
+    /** Moves up to this length are always sewn straight (e.g. to the next row), mm. */
+    public double freeTravelMm = 1.0;
     /** Moves longer than this get a trim before the jump, mm. */
     public double trimMm = 8.0;
     /** Longest hidden travel run (sewn under areas a darker thread covers later), mm. */
     public double maxTravelMm = 60.0;
     /** Longest stretch a travel run may lie on top of stitches already sewn in the same colour, mm. */
     public double maxTravelOverSewnMm = 10.0;
+    /** Travel counts as hidden under later threads only where they cover at least this share. */
+    public double hiddenUnderLater = 0.8;
     /** A thread may travel through its own blended area where its coverage is above this. */
     public double travelCoverage = 0.15;
     /** Widen the hidden-travel area by this many grid cells. */
@@ -85,11 +99,11 @@ public class Settings {
         s.cropToSubject = cropToSubject; s.cropMarginFraction = cropMarginFraction;
         s.cellMm = cellMm; s.rowSpacingMm = rowSpacingMm; s.topRowSpacingMm = topRowSpacingMm;
         s.stitchMm = stitchMm; s.minStitchMm = minStitchMm; s.connectMm = connectMm;
-        s.trimMm = trimMm; s.maxTravelMm = maxTravelMm; s.travelCoverage = travelCoverage; s.travelDilate = travelDilate; s.minRegionMm2 = minRegionMm2; s.blend = blend; s.topIslandFactor = topIslandFactor; s.smoothPasses = smoothPasses;
+        s.trimMm = trimMm; s.freeTravelMm = freeTravelMm; s.hiddenUnderLater = hiddenUnderLater; s.maxTravelMm = maxTravelMm; s.travelCoverage = travelCoverage; s.travelDilate = travelDilate; s.minRegionMm2 = minRegionMm2; s.blend = blend; s.topIslandFactor = topIslandFactor; s.smoothPasses = smoothPasses;
         s.saturation = saturation; s.contrast = contrast; s.sharpen = sharpen;
         s.tieStitches = tieStitches;
         s.autoMinColors = autoMinColors; s.autoMaxColors = autoMaxColors; s.autoTargetDeltaE = autoTargetDeltaE;
-        s.maxTravelOverSewnMm = maxTravelOverSewnMm; s.layerModel = layerModel; s.autoEnhance = autoEnhance; s.enhanceLift = enhanceLift; s.enhanceVibrance = enhanceVibrance; s.skinChroma = skinChroma; s.mixMm = mixMm; s.ditherNoise = ditherNoise; s.tileMm = tileMm; s.ditherSegMm = ditherSegMm;
+        s.maxTravelOverSewnMm = maxTravelOverSewnMm; s.layerModel = layerModel; s.autoEnhance = autoEnhance; s.enhanceLift = enhanceLift; s.enhanceVibrance = enhanceVibrance; s.skinChroma = skinChroma; s.mixMm = mixMm; s.ditherNoise = ditherNoise; s.ditherCandidates = ditherCandidates; s.tileMm = tileMm; s.minRunMm = minRunMm; s.threadWidthMm = threadWidthMm; s.adaptiveTiles = adaptiveTiles; s.detailEdge = detailEdge; s.ditherSegMm = ditherSegMm;
         return s;
     }
 }

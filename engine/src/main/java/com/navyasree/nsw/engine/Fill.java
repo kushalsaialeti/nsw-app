@@ -34,7 +34,7 @@ final class Fill {
         double a = Math.toRadians(angleDeg);
         double ca = Math.cos(a), sa = Math.sin(a);
         double step = cell * 0.5;
-        double minRun = top ? 0.9 : 0.3;
+        double minRun = top ? s.minRunMm : 0.3;
         List<List<Run>> regions = new ArrayList<>();
         for (int id = 0; id < comps.count; id++) {
             if (area[id] < (top ? minPx * s.topIslandFactor : minPx)) continue;

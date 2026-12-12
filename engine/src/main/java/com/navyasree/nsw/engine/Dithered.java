@@ -28,26 +28,29 @@ final class Dithered {
         byte[] lbl;
         int tile = (int) Math.round(s.tileMm / s.cellMm);
         if (tile >= 2) {
-            // mosaic: dither on a coarser tile grid, each tile becomes one thread
-            int tw = (gw + tile - 1) / tile, th = (gh + tile - 1) / tile;
-            float[] tl = new float[tw * th * 3];
-            boolean[] tfg = new boolean[tw * th];
-            int[] tc = new int[tw * th];
-            for (int y = 0; y < gh; y++)
-                for (int x = 0; x < gw; x++) {
-                    int i = y * gw + x;
-                    if (!fg[i]) continue;
-                    int t = (y / tile) * tw + x / tile;
-                    tl[t * 3] += lab[i * 3]; tl[t * 3 + 1] += lab[i * 3 + 1]; tl[t * 3 + 2] += lab[i * 3 + 2]; tc[t]++;
-                }
-            for (int t = 0; t < tw * th; t++)
-                if (tc[t] > 0) { tl[t * 3] /= tc[t]; tl[t * 3 + 1] /= tc[t]; tl[t * 3 + 2] /= tc[t]; tfg[t] = true; }
-            byte[] tlab = diffuse(tl, tfg, pal, kFg, tw, th, (float) s.ditherNoise);
-            lbl = new byte[n];
-            for (int y = 0; y < gh; y++)
-                for (int x = 0; x < gw; x++) lbl[y * gw + x] = tlab[(y / tile) * tw + x / tile];
+            // mosaic: dither on a tile grid so each tile is one thread; where the photo has
+            // fine detail (eyes, lips, jewellery, edges) use tiles half that size
+            byte[] coarse = tileDither(lab, fg, pal, kFg, gw, gh, tile, s);
+            int fine = Math.max(1, tile / 2);
+            if (s.adaptiveTiles && fine < tile) {
+                byte[] fineL = tileDither(lab, fg, pal, kFg, gw, gh, fine, s);
+                float[] L = new float[n];
+                for (int i = 0; i < n; i++) L[i] = lab[i * 3];
+                float[] edge = Filters.edgeStrength(L, gw, gh);
+                lbl = coarse;
+                int tw = (gw + tile - 1) / tile, th = (gh + tile - 1) / tile;
+                for (int ty = 0; ty < th; ty++)
+                    for (int tx = 0; tx < tw; tx++) {
+                        float mx = 0;
+                        for (int y = ty * tile; y < Math.min(gh, ty * tile + tile); y++)
+                            for (int x = tx * tile; x < Math.min(gw, tx * tile + tile); x++) mx = Math.max(mx, edge[y * gw + x]);
+                        if (mx < (float) s.detailEdge) continue;
+                        for (int y = ty * tile; y < Math.min(gh, ty * tile + tile); y++)
+                            for (int x = tx * tile; x < Math.min(gw, tx * tile + tile); x++) lbl[y * gw + x] = fineL[y * gw + x];
+                    }
+            } else lbl = coarse;
         } else {
-            lbl = diffuse(lab, fg, pal, kFg, gw, gh, (float) s.ditherNoise);
+            lbl = diffuse(lab, fg, pal, kFg, gw, gh, (float) s.ditherNoise, s.ditherCandidates);
         }
         for (int i = 0; i < n; i++) if (!fg[i]) lbl[i] = (byte) (bgThread ? bgIdx : -1);
 
@@ -63,6 +66,7 @@ final class Dithered {
         int mixR = Math.max(1, (int) Math.round(s.mixMm / s.cellMm / 2));
         int minPx = (int) Math.max(1, s.minRegionMm2 / (s.cellMm * s.cellMm));
         float[] cum = new float[n];          // f_1 + ... + f_c so far
+        final double covExp = s.rowSpacingMm / s.threadWidthMm;
         float[] total = new float[n];        // all threads' shares (1 inside the design)
         for (int i = 0; i < n; i++) total[i] = lbl[i] == -1 ? 0f : 1f;
         total = Filters.boxBlur(Filters.boxBlur(total, gw, gh, mixR), gw, gh, mixR);
@@ -85,10 +89,13 @@ final class Dithered {
             boolean[] later = new boolean[n];
             for (int i = 0; i < n; i++) {
                 cum[i] += f[i];
-                d[i] = cum[i] > 1e-4f ? Math.min(1f, f[i] / cum[i]) : 0f;
+                float want = cum[i] > 1e-4f ? Math.min(1f, f[i] / cum[i]) : 0f;
+                // thread is wider than the row spacing, so a share p of the rows covers more
+                // than p of the area: invert coverage = 1 - (1 - p)^(width / spacing)
+                d[i] = want >= 1f ? 1f : (float) (1 - Math.pow(1 - want, covExp));
                 dom[i] = d[i] > 0.06f;
                 // hidden travel: own area, or where later (darker) threads will cover most of it
-                later[i] = (total[i] - cum[i]) > 0.8f;
+                later[i] = (total[i] - cum[i]) > (float) s.hiddenUnderLater;
                 hide[i] = d[i] > (float) s.travelCoverage || later[i];
             }
             em.setHiddenArea(Fill.dilate(hide, gw, gh, s.travelDilate), later, gw, gh, cell);
@@ -101,7 +108,7 @@ final class Dithered {
             Fill.fill(em, dom, d, gw, gh, cell, ANGLES[oi % ANGLES.length], s.rowSpacingMm, s, oi * 0.37,
                     Math.max(1, minPx / Math.max(1, s.topIslandFactor)));
             if (System.getProperty("nsw.debug") != null)
-                System.out.printf("stop %2d L=%5.1f trims=%d jumps=%d travels=%d%n", stop, pal[c * 3],
+                System.out.printf("stop %2d L=%5.1f rgb=%06X trims=%d jumps=%d travels=%d%n", stop, pal[c * 3], rgb,
                         em.trims - tr0, em.jumps - j0, em.travels - v0);
         }
         em.finish();
@@ -116,8 +123,32 @@ final class Dithered {
         return r;
     }
 
+    /** Average the photo over tile x tile cells, dither those, and paint the result back. */
+    static byte[] tileDither(float[] lab, boolean[] fg, float[] pal, int k, int gw, int gh, int tile, Settings s) {
+        int tw = (gw + tile - 1) / tile, th = (gh + tile - 1) / tile;
+        float[] tl = new float[tw * th * 3];
+        boolean[] tfg = new boolean[tw * th];
+        int[] tc = new int[tw * th];
+        for (int y = 0; y < gh; y++)
+            for (int x = 0; x < gw; x++) {
+                int i = y * gw + x;
+                if (!fg[i]) continue;
+                int t = (y / tile) * tw + x / tile;
+                tl[t * 3] += lab[i * 3]; tl[t * 3 + 1] += lab[i * 3 + 1]; tl[t * 3 + 2] += lab[i * 3 + 2]; tc[t]++;
+            }
+        for (int t = 0; t < tw * th; t++)
+            if (tc[t] > 0) { tl[t * 3] /= tc[t]; tl[t * 3 + 1] /= tc[t]; tl[t * 3 + 2] /= tc[t]; tfg[t] = true; }
+        byte[] tlab = diffuse(tl, tfg, pal, k, tw, th, (float) s.ditherNoise, s.ditherCandidates);
+        byte[] out = new byte[gw * gh];
+        for (int y = 0; y < gh; y++)
+            for (int x = 0; x < gw; x++) out[y * gw + x] = tlab[(y / tile) * tw + x / tile];
+        return out;
+    }
+
     /** Serpentine Floyd–Steinberg error diffusion in Lab, foreground pixels only. */
-    static byte[] diffuse(float[] lab, boolean[] fg, float[] pal, int k, int w, int h, float noise) {
+    static byte[] diffuse(float[] lab, boolean[] fg, float[] pal, int k, int w, int h, float noise, int cand) {
+        float[] cd = new float[Math.max(1, cand)];
+        int[] ci = new int[Math.max(1, cand)];
         java.util.Random rnd = new java.util.Random(11);
         int n = w * h;
         float[] e = new float[n * 3];
@@ -130,8 +161,23 @@ final class Dithered {
                 if (!fg[i]) continue;
                 float nz = noise > 0 ? (float) (rnd.nextGaussian() * noise) : 0f;
                 float L = lab[i * 3] + e[i * 3] + nz, A = lab[i * 3 + 1] + e[i * 3 + 1], B = lab[i * 3 + 2] + e[i * 3 + 2];
-                int best = 0; float bd = Float.MAX_VALUE;
+                // candidates: the threads nearest the pixel's true colour, so dithering mixes
+                // neighbouring tones instead of sprinkling far-off colours (pink dots on skin)
+                int nc = Math.min(cand, k);
+                for (int q = 0; q < nc; q++) { cd[q] = Float.MAX_VALUE; ci[q] = -1; }
                 for (int c = 0; c < k; c++) {
+                    float dl = lab[i * 3] - pal[c * 3], da = lab[i * 3 + 1] - pal[c * 3 + 1], db = lab[i * 3 + 2] - pal[c * 3 + 2];
+                    float dd = dl * dl + da * da + db * db;
+                    if (dd < cd[nc - 1]) {
+                        int pos = nc - 1;
+                        while (pos > 0 && cd[pos - 1] > dd) { cd[pos] = cd[pos - 1]; ci[pos] = ci[pos - 1]; pos--; }
+                        cd[pos] = dd; ci[pos] = c;
+                    }
+                }
+                int best = ci[0]; float bd = Float.MAX_VALUE;
+                for (int q = 0; q < nc; q++) {
+                    int c = ci[q];
+                    if (c < 0) continue;
                     float dl = L - pal[c * 3], da = A - pal[c * 3 + 1], db = B - pal[c * 3 + 2];
                     float dd = dl * dl + da * da + db * db;
                     if (dd < bd) { bd = dd; best = c; }
