@@ -31,6 +31,10 @@ public final class Engine {
         public int gridW, gridH;
         public double cellMm;
         public long millis;
+        /** The picture the stitches are trying to reproduce (grid size, background replaced). */
+        public int[] target;
+        /** Thread colours the engine chose (it decides the count itself when Settings.colors is 0). */
+        public int colorsUsed;
     }
 
     private static final double[] ANGLES = {45, 135, 0, 90, 22.5, 112.5, 67.5, 157.5};
@@ -75,13 +79,24 @@ public final class Engine {
 
         // ---- palette ----
         boolean bgThread = useMask && s.stitchBackground;
-        int kFg = Math.max(2, s.colors - (bgThread ? 1 : 0));
+        int kFg;
+        if (s.colors <= 0) {
+            p.update("Choosing thread colours", 18);
+            kFg = Palette.autoCount(lab, fg, detail, s.autoMinColors, s.autoMaxColors - (bgThread ? 1 : 0), s.autoTargetDeltaE);
+        } else kFg = Math.max(2, s.colors - (bgThread ? 1 : 0));
         float[] cen = Palette.kmeans(lab, fg, detail, kFg, 7);
         kFg = cen.length / 3;
         int kAll = kFg + (bgThread ? 1 : 0);
         float[] pal = Arrays.copyOf(cen, kAll * 3);
         if (bgThread) ColorLab.toLab(s.backgroundRgb, pal, kFg * 3);
         int bgIdx = bgThread ? kFg : -1;
+
+        if (s.layerModel == 2) {
+            Result r2 = Dithered.stitch(g, lab, fg, pal, kFg, bgIdx, bgThread, gw, gh, s, p);
+            r2.millis = System.currentTimeMillis() - t0;
+            p.update("Done", 100);
+            return r2;
+        }
 
         // ---- base / top assignment ----
         p.update("Building colour layers", 25);
@@ -185,6 +200,9 @@ public final class Engine {
         Result r = new Result();
         r.pattern = Pattern.centred(pat);
         r.gridW = gw; r.gridH = gh; r.cellMm = cell;
+        r.target = new int[n];
+        for (int i = 0; i < n; i++) r.target[i] = fg[i] ? g.rgb[i] : (bgThread ? s.backgroundRgb : 0xFFFFFF);
+        r.colorsUsed = kAll;
         r.millis = System.currentTimeMillis() - t0;
         p.update("Done", 100);
         return r;
