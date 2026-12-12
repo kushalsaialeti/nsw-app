@@ -26,6 +26,15 @@ public final class Main {
         } else s.removeBackground = false;
         if (a.length > 3) s.widthMm = Double.parseDouble(a[3]);
         if (a.length > 4) s.colors = Integer.parseInt(a[4]);
+        // tuning overrides: -Dnsw.<field>=<value> for any public Settings field
+        for (java.lang.reflect.Field f : Settings.class.getFields()) {
+            String v = System.getProperty("nsw." + f.getName());
+            if (v == null) continue;
+            Class<?> t = f.getType();
+            if (t == double.class) f.setDouble(s, Double.parseDouble(v));
+            else if (t == int.class) f.setInt(s, Integer.parseInt(v));
+            else if (t == boolean.class) f.setBoolean(s, Boolean.parseBoolean(v));
+        }
         String base = photo.getName().replaceAll("\\.[^.]+$", "");
         Engine.Result r = Engine.convert(img, s, (step, pct) -> System.out.println(pct + "% " + step));
         r.pattern.name = base;

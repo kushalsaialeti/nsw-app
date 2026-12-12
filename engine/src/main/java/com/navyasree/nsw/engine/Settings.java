@@ -31,15 +31,21 @@ public class Settings {
     public double connectMm = 3.5;
     /** Moves longer than this get a trim before the jump, mm. */
     public double trimMm = 8.0;
+    /** Longest hidden travel run (sewn under areas a darker thread covers later), mm. */
+    public double maxTravelMm = 40.0;
     /** Islands smaller than this are merged into their neighbours, mm². */
-    public double minRegionMm2 = 2.5;
+    public double minRegionMm2 = 3.5;
+    /** Blended (top) islands must be this many times bigger than minRegionMm2. */
+    public int topIslandFactor = 6;
+    /** Majority-smoothing passes on the colour map. */
+    public int smoothPasses = 2;
     /** Blending strength between the two nearest threads (0 = flat colours). */
     public double blend = 1.0;
 
     /** Image tweaks before conversion. */
-    public double saturation = 1.18;
+    public double saturation = 1.06;
     public double contrast = 1.06;
-    public double sharpen = 0.6;
+    public double sharpen = 0.9;
 
     /** Lock stitches before trims and after jumps. */
     public boolean tieStitches = true;
@@ -51,7 +57,7 @@ public class Settings {
         s.cropToSubject = cropToSubject; s.cropMarginFraction = cropMarginFraction;
         s.cellMm = cellMm; s.rowSpacingMm = rowSpacingMm; s.topRowSpacingMm = topRowSpacingMm;
         s.stitchMm = stitchMm; s.minStitchMm = minStitchMm; s.connectMm = connectMm;
-        s.trimMm = trimMm; s.minRegionMm2 = minRegionMm2; s.blend = blend;
+        s.trimMm = trimMm; s.maxTravelMm = maxTravelMm; s.minRegionMm2 = minRegionMm2; s.blend = blend; s.topIslandFactor = topIslandFactor; s.smoothPasses = smoothPasses;
         s.saturation = saturation; s.contrast = contrast; s.sharpen = sharpen;
         s.tieStitches = tieStitches;
         return s;

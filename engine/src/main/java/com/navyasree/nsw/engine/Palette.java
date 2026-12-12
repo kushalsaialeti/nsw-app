@@ -29,7 +29,9 @@ public final class Palette {
             if (use != null && !use[i]) continue;
             if (c++ % step != 0) continue;
             s[m * 3] = lab[i * 3]; s[m * 3 + 1] = lab[i * 3 + 1]; s[m * 3 + 2] = lab[i * 3 + 2];
-            w[m] = 1f + (detail == null ? 0f : 3f * detail[i]);
+            float L = lab[i * 3], A = lab[i * 3 + 1], B = lab[i * 3 + 2];
+            boolean skin = L > 25 && L < 88 && A > 4 && B > 6 && B < 3.2f * A + 10 && A < 40;
+            w[m] = 1f + (detail == null ? 0f : 3f * detail[i]) + (skin ? 1.5f : 0f);
             m++;
         }
         if (m == 0) return new float[k * 3];
