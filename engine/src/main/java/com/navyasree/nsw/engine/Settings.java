@@ -5,8 +5,17 @@ package com.navyasree.nsw.engine;
 public class Settings {
     /** Finished design width in millimetres (height follows the photo). */
     public double widthMm = 400;
-    /** Number of thread colours, including the background colour if used. */
-    public int colors = 19;
+    /** Number of thread colours including the background thread; 0 = the engine decides from the photo. */
+    public int colors = 0;
+    /** Range and target for the automatic colour count (mean colour error, CIE ΔE). */
+    public int autoMinColors = 4, autoMaxColors = 24;
+    public double autoTargetDeltaE = 5.0;
+    /** 1 = two-thread blend (v1.0), 2 = dithered density layers (v1.1+). */
+    public int layerModel = 2;
+    /** Length of the irregular dither segments along a row, mm (0 = whole-row dithering). */
+    public double ditherSegMm = 1.0;
+    /** Radius over which dithered thread shares are averaged, mm. */
+    public double mixMm = 0.75;
     /** Replace the background with a plain light fill (needs a mask). */
     public boolean removeBackground = true;
     /** Background thread colour when the background is replaced (RGB). */
@@ -14,7 +23,7 @@ public class Settings {
     /** Stitch the background at all. False leaves bare fabric around the people. */
     public boolean stitchBackground = true;
     /** Crop the design to the people (mask bounding box) plus this margin. */
-    public boolean cropToSubject = true;
+    public boolean cropToSubject = false;
     public double cropMarginFraction = 0.06;
 
     /** Grid cell size used for colour analysis, mm. Smaller = more detail. */
@@ -24,7 +33,7 @@ public class Settings {
     /** Spacing of rows in the blended top layers, mm (density is modulated on top). */
     public double topRowSpacingMm = 0.28;
     /** Nominal stitch length, mm. */
-    public double stitchMm = 2.2;
+    public double stitchMm = 1.8;
     /** Shortest stitch written, mm (shorter ones are merged). */
     public double minStitchMm = 0.4;
     /** Moves shorter than this are sewn as travel stitches instead of jumps, mm. */
@@ -33,6 +42,8 @@ public class Settings {
     public double trimMm = 8.0;
     /** Longest hidden travel run (sewn under areas a darker thread covers later), mm. */
     public double maxTravelMm = 60.0;
+    /** Longest stretch a travel run may lie on top of stitches already sewn in the same colour, mm. */
+    public double maxTravelOverSewnMm = 10.0;
     /** A thread may travel through its own blended area where its coverage is above this. */
     public double travelCoverage = 0.15;
     /** Widen the hidden-travel area by this many grid cells. */
@@ -64,6 +75,8 @@ public class Settings {
         s.trimMm = trimMm; s.maxTravelMm = maxTravelMm; s.travelCoverage = travelCoverage; s.travelDilate = travelDilate; s.minRegionMm2 = minRegionMm2; s.blend = blend; s.topIslandFactor = topIslandFactor; s.smoothPasses = smoothPasses;
         s.saturation = saturation; s.contrast = contrast; s.sharpen = sharpen;
         s.tieStitches = tieStitches;
+        s.autoMinColors = autoMinColors; s.autoMaxColors = autoMaxColors; s.autoTargetDeltaE = autoTargetDeltaE;
+        s.maxTravelOverSewnMm = maxTravelOverSewnMm; s.layerModel = layerModel; s.mixMm = mixMm; s.ditherSegMm = ditherSegMm;
         return s;
     }
 }

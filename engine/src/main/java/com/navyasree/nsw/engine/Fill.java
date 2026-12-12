@@ -60,7 +60,17 @@ final class Fill {
                         int gx = (int) (x / cell), gy = (int) (y / cell);
                         if (gx >= x0 && gx < x1 && gy >= y0 && gy < y1) {
                             int i = gy * gw + gx;
-                            in = mask[i] && comps.label[i] == id && (!top || cov[i] > thr);
+                            float t = thr;
+                            if (top && s.ditherSegMm > 0) {
+                                // vary the threshold along the row in stitch-long segments
+                                // (interleaved-gradient noise) -> irregular mosaic, no stripes
+                                long j = (long) Math.floor((u + seed * 7.3) / s.ditherSegMm);
+                                double h = 0.06711056 * k + 0.00583715 * j * 17.0;
+                                h = h - Math.floor(h);
+                                t = (float) ((52.9829189 * h) - Math.floor(52.9829189 * h));
+                                t = 0.03f + 0.94f * t;
+                            }
+                            in = mask[i] && comps.label[i] == id && (!top || cov[i] > t);
                         }
                     }
                     if (in && Double.isNaN(runStart)) runStart = u;
