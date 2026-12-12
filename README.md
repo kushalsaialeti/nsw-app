@@ -21,7 +21,7 @@ Works on Android 8.0 and newer. Tested setup: 6 GB RAM phones; the app needs abo
 ## Use it
 
 1. **Pick photo** (or share a photo to NSW from the gallery).
-2. Set the **width** in mm (height follows the photo), **thread colours** (19 is a good default for portraits), **density** and the background options.
+2. Set the **width** in mm (height follows the photo), **density** and the background options. The number of thread colours is chosen automatically for each photo (4–24).
 3. Tap **Convert to embroidery**. A 40 cm design takes a few seconds to under a minute depending on the phone.
 4. Tap the picture to switch between the photo and the stitched preview.
 5. **Save all to folder** (pick Download or a USB stick once; NSW remembers it), or share the DST / PDF directly.
@@ -32,21 +32,36 @@ Works on Android 8.0 and newer. Tested setup: 6 GB RAM phones; the app needs abo
 
 - Faces should fill a good part of the photo. Crop away empty space first if needed.
 - Keep **Remove background** on for people: the background becomes one plain light thread, like premium studio photo stitch.
-- For small designs (under 15 cm) use fewer colours (10–14) and **Light** density.
+- For small designs (under 15 cm) use **Light** density.
 - Always sew a test piece on the same fabric and stabiliser before a customer job.
 
 ## How the conversion works
 
 | Step | What happens |
 |---|---|
-| Cut-out | ML Kit's bundled selfie segmenter finds the people; a guided filter snaps the rough mask to hair and shoulder edges |
-| Colours | k-means in CIELAB picks the thread colours; skin tones and fine detail get extra weight |
-| Layers | each pixel is a blend of its two nearest threads: the lighter is sewn as a full base, the darker on top at a density equal to its share |
-| Stitches | tatami fill rows at different angles per colour, brick-offset penetrations, ordered dithering for partial density |
-| Path | rows are linked into back-and-forth chains; chains are sewn nearest-first; moves hide under areas a darker thread covers later, so few trims are needed |
+| Cut-out | ML Kit's bundled selfie segmenter finds the people; a guided filter snaps the mask to hair and shoulder edges, and leftover backdrop patches near the edge are removed by colour |
+| Framing | the design is cropped to the people, like studio photo stitch |
+| Enhance | shadows deepened, midtones lifted, clothes made more vivid, skin toned toward soft peach (thread makes skin look more orange than a photo) |
+| Colours | k-means in CIELAB; the engine tries 4, 6, 8… threads and stops when the photo is reproduced within ΔE 5 (faces weighted 3×), capped at 24; the background thread is taken from the photo's own backdrop |
+| Mosaic | the picture is dithered into threads on a 1 mm tile grid (0.5 mm on eyes, lips, jewellery), mixing only the 3 threads nearest each tile's colour |
+| Layers | threads sewn light to dark; each layer's density is set so the visible mix matches the photo, corrected for thread width overlapping rows |
+| Stitches | 1.8 mm stitches in rows at a different angle per thread, thinned in stitch-long segments for an irregular mosaic |
+| Path | rows linked into back-and-forth chains, sewn nearest-first; moves travel hidden under areas a darker thread covers later, never more than 10 mm over finished stitches |
 | Output | DST / EXP / PES writers, PDF worksheet, preview |
 
-On the test wedding photo at 400 mm with 19 colours: about 290,000 stitches and about 500 trims. The Wilcom reference design of the same photo has 436,000 stitches and 404 trims.
+### Versions on the test wedding photo (400 mm wide)
+
+Scored with `tools/score.py`: colour error ΔE between the thread preview and the picture (lower is better), and detail similarity (higher is better).
+
+| Version | Colour error (all / faces) | Detail (all / faces) | Threads | Stitches | Trims |
+|---|---|---|---|---|---|
+| v1.0 | 6.1 / 6.4 | 0.91 / 0.83 | 19 (set by hand) | 280k | 505 |
+| v1.1 dithered layers, auto colours | 5.8 / 4.9 | 0.92 / 0.84 | 23 (auto) | 428k | 520 |
+| v1.2 mosaic, enhance, tight crop | 4.7 / 5.1 | 0.89 / 0.83 | 24 (auto) | 345k | 653 |
+| v1.3 cleaner faces, overlap correction | **4.2 / 4.5** | 0.90 / 0.83 | 23 (auto) | 334k | 542 |
+| Wilcom reference | – | – | 19 | 436k | 404 |
+
+(v1.2 and later are scored against the enhanced picture they aim for.)
 
 ## Repo layout
 
