@@ -61,11 +61,16 @@ Scored with `tools/score.py`: colour error ΔE between the thread preview and th
 | v1.2 mosaic, enhance, tight crop | 4.7 / 5.1 | 0.89 / 0.83 | 24 (auto) | 345k | 653 |
 | v1.3 cleaner faces, overlap correction | 4.2 / 4.5 | 0.90 / 0.83 | 23 (auto) | 334k | 542 |
 | v1.4 face pass, routed travel | 4.3 / 5.0 ¹ | 0.89 / 0.81 ¹ | 22 (auto) | 344k | 744 |
+| v1.5 Wilcom-matched colours, whiter whites, no stray lines | see ² | 0.90 / 0.84 ² | 23 (auto) | 353k | 663 |
 | Wilcom reference | – | – | 19 | 436k | 404 |
 
 (v1.2 and later are scored against the enhanced picture they aim for.)
 ¹ v1.4 also sharpens the faces in its target. Scored against the same unsharpened picture as v1.3,
 v1.4 is better on faces: colour error 4.9 vs 5.3, detail 0.845 vs 0.827.
+² v1.5 deliberately moves colour toward the Wilcom stitch-out (lighter teal and hair, pinker sari,
+whiter garlands), so colour is judged against Wilcom region by region instead: sari chroma 50 (Wilcom 51),
+teal L 41 / chroma 14 (Wilcom 44 / 18), garland yellowness b 8.5 (Wilcom 6). Face stripe texture
+noise 9.1 (v1.4: 9.9).
 
 ## Repo layout
 
