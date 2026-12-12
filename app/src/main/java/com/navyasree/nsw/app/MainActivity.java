@@ -8,6 +8,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Log;
 import android.view.View;
 import android.widget.ArrayAdapter;
 import android.widget.ImageView;
@@ -154,10 +155,20 @@ public class MainActivity extends AppCompatActivity {
     @SuppressWarnings("deprecation")
     private void handleShareIntent(Intent i) {
         if (i == null || !Intent.ACTION_SEND.equals(i.getAction())) return;
+        String testFile = i.getStringExtra("nsw_test_file");   // CI smoke test: file in app storage
+        if (testFile != null) {
+            autoConvert = i.getBooleanExtra("nsw_autoconvert", false);
+            loadPhoto(Uri.fromFile(new File(getExternalFilesDir(null), testFile)));
+            return;
+        }
         Uri uri = Build.VERSION.SDK_INT >= 33 ? i.getParcelableExtra(Intent.EXTRA_STREAM, Uri.class)
                 : (Uri) i.getParcelableExtra(Intent.EXTRA_STREAM);
+        autoConvert = i.getBooleanExtra("nsw_autoconvert", false);
         if (uri != null) loadPhoto(uri);
     }
+
+    /** Set by the CI smoke test: convert as soon as the shared photo has loaded. */
+    private boolean autoConvert;
 
     @Override
     protected void onDestroy() {
@@ -235,8 +246,11 @@ public class MainActivity extends AppCompatActivity {
                     convert.setEnabled(true);
                     setBusy(false, String.format(Locale.ENGLISH, "Photo %d × %d px. Choose settings and tap Convert.",
                             bm.getWidth(), bm.getHeight()));
+                    Log.i("NSW", "photo loaded " + bm.getWidth() + "x" + bm.getHeight());
+                    if (autoConvert) { autoConvert = false; convertCurrent(); }
                 });
             } catch (Throwable e) {
+                Log.e("NSW", "open failed", e);
                 ui.post(() -> setBusy(false, "Couldn't open that picture: " + e.getMessage()));
             }
         });
@@ -258,8 +272,10 @@ public class MainActivity extends AppCompatActivity {
                 }));
                 ui.post(() -> showResult(o));
             } catch (OutOfMemoryError e) {
+                Log.e("NSW", "out of memory", e);
                 ui.post(() -> setBusy(false, "Not enough memory for this size. Try a smaller width or close other apps."));
             } catch (Throwable e) {
+                Log.e("NSW", "conversion failed", e);
                 ui.post(() -> setBusy(false, "Conversion failed: " + e));
             }
         });
@@ -290,6 +306,9 @@ public class MainActivity extends AppCompatActivity {
         }
         results.setVisibility(View.VISIBLE);
         showEmbroidery();
+        Log.i("NSW", String.format(Locale.ENGLISH, "RESULT ok name=%s stitches=%d colours=%d trims=%d size=%.0fx%.0fmm "
+                        + "time=%dms mask=%b dst=%dB pdf=%dB png=%dB note=%s", o.name, st.stitches, st.colors, st.trims,
+                st.widthMm(), st.heightMm(), o.millis, o.maskUsed, o.dst.length(), o.pdf.length(), o.png.length(), o.note));
     }
 
     private void saveLast() {

@@ -12,6 +12,13 @@ import java.io.*;
 public final class Main {
     public static void main(String[] a) throws Exception {
         if (a.length == 1 && a[0].equals("--selftest")) { selfTest(); return; }
+        if (a.length == 2 && a[0].equals("--sample")) {   // synthetic test picture for the phone smoke test
+            RgbImage s = sample();
+            BufferedImage bi = new BufferedImage(s.width, s.height, BufferedImage.TYPE_INT_RGB);
+            bi.setRGB(0, 0, s.width, s.height, s.rgb, 0, s.width);
+            ImageIO.write(bi, "jpg", new File(a[1]));
+            return;
+        }
         if (a.length < 2) {
             System.err.println("usage: Main photo outDir [mask.png|-] [widthMm] [colors]");
             System.exit(2);
@@ -57,7 +64,7 @@ public final class Main {
 
     /** Synthetic "portrait" (gradient background, skin-coloured head, dark hair and
      *  a teal shirt) run through the whole pipeline; fails loudly if anything is off. */
-    static void selfTest() throws Exception {
+    static RgbImage sample() {
         int w = 600, h = 450;
         int[] px = new int[w * h];
         byte[] m = new byte[w * h];
@@ -74,6 +81,11 @@ public final class Main {
             }
         RgbImage img = new RgbImage(w, h, px);
         img.mask = m;
+        return img;
+    }
+
+    static void selfTest() throws Exception {
+        RgbImage img = sample();
         Settings s = new Settings();
         s.widthMm = 150; s.colors = 8;
         Engine.Result r = Engine.convert(img, s, null);

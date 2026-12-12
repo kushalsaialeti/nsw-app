@@ -5,6 +5,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -29,18 +32,77 @@ jobs:
         run: |
           gradle :desktop:installDist --no-daemon -q
           desktop/build/install/desktop/bin/desktop --selftest
+          desktop/build/install/desktop/bin/desktop --sample smoke.jpg
 
       - name: Build APK
         run: gradle :app:assembleRelease --no-daemon --stacktrace
 
-      - name: Rename APK
+      - name: Collect APK
         run: |
           mkdir -p out
-          cp app/build/outputs/apk/release/*.apk "out/NSW-app-$(date +%Y%m%d)-${GITHUB_SHA::7}.apk"
+          cp app/build/outputs/apk/release/*.apk out/NSW-app.apk
+          cp smoke.jpg out/
           ls -la out
 
       - uses: actions/upload-artifact@v4
         with:
           name: NSW-app-apk
-          path: out/*.apk
+          path: out/
           retention-days: 30
+
+  phone-test:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: NSW-app-apk
+          path: out
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Convert a picture on an Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86_64
+          ram-size: 4096M
+          disk-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash scripts/smoke-test.sh out/NSW-app.apk out/smoke.jpg
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phone-test-screenshot
+          path: smoke-screen.png
+          if-no-files-found: ignore
+
+  release:
+    needs: [apk, phone-test]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: NSW-app-apk
+          path: out
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: NSW app 1.0.${{ github.run_number }}
+          make_latest: true
+          body: |
+            NSW app (Navyasree Software) build ${{ github.run_number }} from ${{ github.sha }}.
+            Download **NSW-app.apk** on your Android phone and open it to install.
+            Passed the engine self-test and a conversion test on an Android 11 emulator.
+          files: out/NSW-app.apk
