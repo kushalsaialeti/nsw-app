@@ -62,6 +62,7 @@ Scored with `tools/score.py`: colour error ΔE between the thread preview and th
 | v1.3 cleaner faces, overlap correction | 4.2 / 4.5 | 0.90 / 0.83 | 23 (auto) | 334k | 542 |
 | v1.4 face pass, routed travel | 4.3 / 5.0 ¹ | 0.89 / 0.81 ¹ | 22 (auto) | 344k | 744 |
 | v1.5 Wilcom-matched colours, whiter whites, no stray lines | see ² | 0.90 / 0.84 ² | 23 (auto) | 353k | 663 |
+| v1.6 faces back to the gentle v1.4 look, clothes keep v1.5 colours | face 4.9 ² | 0.90 / 0.86 ² | 23 (auto) | 348k | 672 |
 | Wilcom reference | – | – | 19 | 436k | 404 |
 
 (v1.2 and later are scored against the enhanced picture they aim for.)
