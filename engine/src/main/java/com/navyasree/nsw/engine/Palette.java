@@ -1,5 +1,6 @@
 package com.navyasree.nsw.engine;
 
+import java.util.Arrays;
 import java.util.Random;
 
 /** Picks thread colours with k-means++ in Lab space. Pixels are weighted so
@@ -124,6 +125,32 @@ public final class Palette {
             prev = err;
         }
         return best;
+    }
+
+    /** Adds threads for distinct colour groups the palette misses (green leaves, gem stones):
+     *  pixels further than minDeltaE from every thread, if they make up at least minShare of
+     *  the picture, get up to maxAdd extra thread colours. */
+    public static float[] rescue(float[] lab, boolean[] use, float[] pal, int k, int maxAdd,
+                                 double minDeltaE, double minShare) {
+        int n = lab.length / 3;
+        boolean[] far = new boolean[n];
+        int cnt = 0, tot = 0;
+        double t2 = minDeltaE * minDeltaE;
+        for (int i = 0; i < n; i++) {
+            if (use != null && !use[i]) continue;
+            tot++;
+            double bd = Double.MAX_VALUE;
+            for (int c = 0; c < k; c++) bd = Math.min(bd, dist(lab, i, pal, c));
+            if (bd > t2) { far[i] = true; cnt++; }
+        }
+        if (tot == 0 || cnt < minShare * tot) return Arrays.copyOf(pal, k * 3);
+        int add = Math.min(maxAdd, Math.max(1, (int) (cnt / (minShare * tot * 2))));
+        float[] extra = kmeans(lab, far, null, add, 13);
+        float[] out = Arrays.copyOf(pal, (k + extra.length / 3) * 3);
+        System.arraycopy(extra, 0, out, k * 3, extra.length);
+        if (System.getProperty("nsw.debug") != null)
+            System.out.printf("rescue: %d far pixels (%.1f%%) -> %d extra threads%n", cnt, 100.0 * cnt / tot, extra.length / 3);
+        return out;
     }
 
     static boolean isSkin(float L, float A, float B) {

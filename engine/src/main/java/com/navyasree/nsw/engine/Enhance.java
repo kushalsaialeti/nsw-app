@@ -38,11 +38,18 @@ final class Enhance {
             if (skin) {
                 // thread makes skin look more orange than the photo: tone it toward a soft peach
                 boost = s.skinChroma;
+            } else if (l > 70 && c < 25) {
+                // whites (jasmine, garlands, shirts): keep them white, a camera's warm cast
+                // turns into cream thread otherwise
+                boost = s.whiteChroma;
             } else if (l < 25) {
                 // near-black (hair, beard): neutral, so it reads as black hair, not brown mud
                 boost = s.darkChroma;
             } else {
-                boost = 1 + s.enhanceVibrance * Math.max(0, 1 - c / 90.0);
+                // vivid for pinks, reds, purples and teals; yellows and olive greens keep their
+                // own colour (boosting them turns leaves and gold into mustard)
+                double warmYellow = Math.max(0, Math.min(1, (b - 8) / 15.0));
+                boost = 1 + s.enhanceVibrance * Math.max(0, 1 - c / 90.0) * (1 - warmYellow);
             }
             lab[i * 3 + 1] = (float) (a * boost);
             lab[i * 3 + 2] = (float) (b * boost);

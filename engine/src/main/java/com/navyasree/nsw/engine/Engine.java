@@ -94,6 +94,12 @@ public final class Engine {
         } else kFg = Math.max(2, s.colors - (bgThread ? 1 : 0));
         float[] cen = Palette.kmeans(lab, fg, detail, kFg, 7);
         kFg = cen.length / 3;
+        if (s.rescueColors > 0) {
+            int room = (s.colors > 0 ? s.colors : s.autoMaxColors) - (bgThread ? 1 : 0) - kFg;
+            if (room > 0)
+                cen = Palette.rescue(lab, fg, cen, kFg, Math.min(room, s.rescueColors), s.rescueDeltaE, s.rescueShare);
+            kFg = cen.length / 3;
+        }
         int kAll = kFg + (bgThread ? 1 : 0);
         float[] pal = Arrays.copyOf(cen, kAll * 3);
         if (bgThread) {
