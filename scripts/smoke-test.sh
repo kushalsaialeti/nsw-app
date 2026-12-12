@@ -4,6 +4,18 @@
 set -u
 APK="$1"; IMG="$2"
 PKG=com.navyasree.nsw
+# Some emulator boots ignore the configured heap and give apps 16 MB. Set a phone-like heap
+# (a 6 GB phone gives large-heap apps ~512 MB) and restart the Android runtime to apply it.
+adb root >/dev/null 2>&1 && sleep 3 && adb wait-for-device
+adb shell setprop dalvik.vm.heapgrowthlimit 256m
+adb shell setprop dalvik.vm.heapsize 512m
+adb shell stop && sleep 2 && adb shell start
+for i in $(seq 1 90); do
+  [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
+  sleep 2
+done
+sleep 10
+echo "heap: $(adb shell getprop dalvik.vm.heapgrowthlimit) / $(adb shell getprop dalvik.vm.heapsize)"
 adb install -r "$APK" || exit 1
 adb shell am start -W -n $PKG/.app.MainActivity
 sleep 5
