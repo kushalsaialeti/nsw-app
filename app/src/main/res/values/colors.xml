@@ -1,0 +1,9 @@
+<resources>
+    <color name="nsw_primary">#8E2453</color>
+    <color name="nsw_on_primary">#FFFFFF</color>
+    <color name="nsw_secondary">#0F5C5C</color>
+    <color name="nsw_surface">#FFF8F5</color>
+    <color name="nsw_card">#FFFFFF</color>
+    <color name="nsw_text_dim">#6B5B62</color>
+    <color name="ic_bg">#8E2453</color>
+</resources>

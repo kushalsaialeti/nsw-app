@@ -1,0 +1,65 @@
+plugins { id 'com.android.application' version '8.7.3' }
+
+android {
+    namespace 'com.navyasree.nsw'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.navyasree.nsw'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '1.0.0'
+    }
+
+    signingConfigs {
+        // Fixed debug-style key kept in the repo so every CI build installs over the
+        // previous one. Fine for personal use; use a private key for Play Store.
+        nsw {
+            storeFile file('nsw-debug.keystore')
+            storePassword 'android'
+            keyAlias 'nswdebug'
+            keyPassword 'android'
+        }
+        release {
+            // CI passes a keystore through secrets; without one the debug key is used
+            def ks = System.getenv('NSW_KEYSTORE')
+            if (ks && file(ks).exists()) {
+                storeFile file(ks)
+                storePassword System.getenv('NSW_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('NSW_KEY_ALIAS')
+                keyPassword System.getenv('NSW_KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.nsw
+        }
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            signingConfig System.getenv('NSW_KEYSTORE') ? signingConfigs.release : signingConfigs.nsw
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    packaging {
+        resources { excludes += ['META-INF/*.kotlin_module'] }
+    }
+}
+
+dependencies {
+    implementation project(':engine')
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'com.google.android.material:material:1.12.0'
+    implementation 'androidx.exifinterface:exifinterface:1.3.7'
+    // Person cut-out. The model ships inside the APK, so it works with no internet.
+    implementation 'com.google.mlkit:segmentation-selfie:16.0.0-beta6'
+}

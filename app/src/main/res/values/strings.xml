@@ -1,0 +1,20 @@
+<resources>
+    <string name="app_name">NSW app</string>
+    <string name="tagline">Navyasree Software · photo to embroidery, fully offline</string>
+    <string name="pick_photo">Pick photo</string>
+    <string name="batch">Batch</string>
+    <string name="convert">Convert to embroidery</string>
+    <string name="design_name">Design name</string>
+    <string name="width">Width</string>
+    <string name="colours">Thread colours</string>
+    <string name="remove_bg">Remove background (people photos)</string>
+    <string name="stitch_bg">Stitch a plain background</string>
+    <string name="crop">Crop to the people</string>
+    <string name="density">Density</string>
+    <string name="machine">Machine format</string>
+    <string name="save_folder">Save all to folder</string>
+    <string name="share_dst">Share DST</string>
+    <string name="share_pdf">Share PDF</string>
+    <string name="share_all">Share all files</string>
+    <string name="toggle_view">Tap the picture to switch photo / embroidery</string>
+</resources>

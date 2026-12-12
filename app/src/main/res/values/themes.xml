@@ -1,0 +1,10 @@
+<resources>
+    <style name="Theme.NSW" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">@color/nsw_primary</item>
+        <item name="colorOnPrimary">@color/nsw_on_primary</item>
+        <item name="colorSecondary">@color/nsw_secondary</item>
+        <item name="colorPrimaryContainer">#FFD9E3</item>
+        <item name="android:colorBackground">@color/nsw_surface</item>
+        <item name="android:statusBarColor">@color/nsw_primary</item>
+    </style>
+</resources>
