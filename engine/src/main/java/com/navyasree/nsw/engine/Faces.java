@@ -181,8 +181,11 @@ final class Faces {
         float[] bB = Filters.boxBlur(Filters.boxBlur(B, w, h, r), w, h, r);
         for (int i = 0; i < n; i++) {
             if (m[i] == 0f || bm[i] < 0.2f) continue;
-            lab[i * 3 + 1] = bA[i] / bm[i];
-            lab[i * 3 + 2] = bB[i] / bm[i];
+            float a = bA[i] / bm[i], b = bB[i] / bm[i];
+            // a bindi, a tilak or a lip corner is real colour, not blotch: leave it alone
+            if (Math.hypot(lab[i * 3 + 1] - a, lab[i * 3 + 2] - b) > 16) continue;
+            lab[i * 3 + 1] = a;
+            lab[i * 3 + 2] = b;
         }
     }
 }
