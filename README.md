@@ -46,7 +46,8 @@ Works on Android 8.0 and newer. Tested setup: 6 GB RAM phones; the app needs abo
 | Mosaic | the picture is dithered into threads on a 1 mm tile grid (0.5 mm on eyes, lips, jewellery), mixing only the 3 threads nearest each tile's colour |
 | Layers | threads sewn light to dark; each layer's density is set so the visible mix matches the photo, corrected for thread width overlapping rows |
 | Stitches | 1.8 mm stitches in rows at a different angle per thread, thinned in stitch-long segments for an irregular mosaic |
-| Path | rows linked into back-and-forth chains, sewn nearest-first; moves travel hidden under areas a darker thread covers later, never more than 10 mm over finished stitches |
+| Faces | found automatically; sharpened (dark features only), finer 0.5 mm tiles, 1.3 mm stitches, travel only where it cannot show |
+| Path | rows linked into back-and-forth chains, sewn nearest-first; moves travel hidden under areas a darker thread covers later; if no straight hidden line exists, a hidden detour is searched on the grid before jumping |
 | Output | DST / EXP / PES writers, PDF worksheet, preview |
 
 ### Versions on the test wedding photo (400 mm wide)
@@ -58,10 +59,13 @@ Scored with `tools/score.py`: colour error ΔE between the thread preview and th
 | v1.0 | 6.1 / 6.4 | 0.91 / 0.83 | 19 (set by hand) | 280k | 505 |
 | v1.1 dithered layers, auto colours | 5.8 / 4.9 | 0.92 / 0.84 | 23 (auto) | 428k | 520 |
 | v1.2 mosaic, enhance, tight crop | 4.7 / 5.1 | 0.89 / 0.83 | 24 (auto) | 345k | 653 |
-| v1.3 cleaner faces, overlap correction | **4.2 / 4.5** | 0.90 / 0.83 | 23 (auto) | 334k | 542 |
+| v1.3 cleaner faces, overlap correction | 4.2 / 4.5 | 0.90 / 0.83 | 23 (auto) | 334k | 542 |
+| v1.4 face pass, routed travel | 4.3 / 5.0 ¹ | 0.89 / 0.81 ¹ | 22 (auto) | 344k | 744 |
 | Wilcom reference | – | – | 19 | 436k | 404 |
 
 (v1.2 and later are scored against the enhanced picture they aim for.)
+¹ v1.4 also sharpens the faces in its target. Scored against the same unsharpened picture as v1.3,
+v1.4 is better on faces: colour error 4.9 vs 5.3, detail 0.845 vs 0.827.
 
 ## Repo layout
 
