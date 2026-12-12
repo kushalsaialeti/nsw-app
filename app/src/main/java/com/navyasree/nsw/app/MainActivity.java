@@ -57,7 +57,7 @@ public class MainActivity extends AppCompatActivity {
     private ImageView image;
     private TextView imageHint, viewLabel, status, stats, widthLabel, colorsLabel;
     private TextInputEditText name;
-    private Slider width, colors;
+    private Slider width;
     private MaterialButtonToggleGroup density;
     private MaterialSwitch removeBg, stitchBg, crop;
     private Spinner machine;
@@ -91,7 +91,6 @@ public class MainActivity extends AppCompatActivity {
         colorsLabel = findViewById(R.id.colorsLabel);
         name = findViewById(R.id.name);
         width = findViewById(R.id.width);
-        colors = findViewById(R.id.colors);
         density = findViewById(R.id.density);
         removeBg = findViewById(R.id.removeBg);
         stitchBg = findViewById(R.id.stitchBg);
@@ -107,7 +106,6 @@ public class MainActivity extends AppCompatActivity {
         machine.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, MACHINES));
         restorePrefs();
         width.addOnChangeListener((s, v, u) -> updateLabels());
-        colors.addOnChangeListener((s, v, u) -> updateLabels());
         removeBg.setOnCheckedChangeListener((v, c) -> { stitchBg.setEnabled(c); crop.setEnabled(c); });
         updateLabels();
 
@@ -185,10 +183,9 @@ public class MainActivity extends AppCompatActivity {
     private void restorePrefs() {
         SharedPreferences p = prefs();
         width.setValue(clampStep(p.getFloat("width", 400), 60, 500, 10));
-        colors.setValue(clampStep(p.getFloat("colors", 19), 4, 30, 1));
         removeBg.setChecked(p.getBoolean("removeBg", true));
         stitchBg.setChecked(p.getBoolean("stitchBg", true));
-        crop.setChecked(p.getBoolean("crop", true));
+        crop.setChecked(p.getBoolean("crop2", false));
         int d = p.getInt("density", 1);
         density.check(d == 0 ? R.id.densLight : d == 2 ? R.id.densRich : R.id.densNormal);
         machine.setSelection(Math.min(MACHINES.length - 1, p.getInt("machine", 0)));
@@ -201,22 +198,21 @@ public class MainActivity extends AppCompatActivity {
 
     private void savePrefs() {
         int d = density.getCheckedButtonId() == R.id.densLight ? 0 : density.getCheckedButtonId() == R.id.densRich ? 2 : 1;
-        prefs().edit().putFloat("width", width.getValue()).putFloat("colors", colors.getValue())
+        prefs().edit().putFloat("width", width.getValue())
                 .putBoolean("removeBg", removeBg.isChecked()).putBoolean("stitchBg", stitchBg.isChecked())
-                .putBoolean("crop", crop.isChecked()).putInt("density", d)
+                .putBoolean("crop2", crop.isChecked()).putInt("density", d)
                 .putInt("machine", machine.getSelectedItemPosition()).apply();
     }
 
     private void updateLabels() {
         float mm = width.getValue();
         widthLabel.setText(String.format(Locale.ENGLISH, "Width: %.0f mm (%.1f in)", mm, mm / 25.4));
-        colorsLabel.setText(String.format(Locale.ENGLISH, "Thread colours: %d", (int) colors.getValue()));
     }
 
     private Settings settingsFromUi() {
         Settings s = new Settings();
         s.widthMm = width.getValue();
-        s.colors = (int) colors.getValue();
+        s.colors = 0;   // the engine picks the number of threads from the photo
         s.removeBackground = removeBg.isChecked();
         s.stitchBackground = stitchBg.isChecked();
         s.cropToSubject = crop.isChecked();
@@ -291,7 +287,7 @@ public class MainActivity extends AppCompatActivity {
         stats.setText(String.format(Locale.ENGLISH,
                 "Size      %.0f × %.0f mm (%.2f × %.2f in)%n"
                         + "Stitches  %,d%n"
-                        + "Colours   %d   (changes %d)%n"
+                        + "Colours   %d, chosen for this photo (changes %d)%n"
                         + "Trims     %,d%n"
                         + "Thread    %,.0f m top · %,.0f m bobbin%n"
                         + "Files     %s .dst .exp .pes + PDF + PNG",

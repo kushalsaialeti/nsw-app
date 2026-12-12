@@ -30,7 +30,7 @@ public final class Palette {
             if (c++ % step != 0) continue;
             s[m * 3] = lab[i * 3]; s[m * 3 + 1] = lab[i * 3 + 1]; s[m * 3 + 2] = lab[i * 3 + 2];
             float L = lab[i * 3], A = lab[i * 3 + 1], B = lab[i * 3 + 2];
-            boolean skin = L > 25 && L < 88 && A > 4 && B > 6 && B < 3.2f * A + 10 && A < 40;
+            boolean skin = isSkin(L, A, B);
             w[m] = 1f + (detail == null ? 0f : 3f * detail[i]) + (skin ? 1.5f : 0f);
             m++;
         }
@@ -78,6 +78,51 @@ public final class Palette {
             if (!changed && it > 2) break;
         }
         return cen;
+    }
+
+    /** Picks how many threads this photo needs: the smallest count (in steps of 2) whose
+     *  palette reproduces the picture within targetDeltaE on average, or where adding
+     *  two more threads improves things by less than 4%. Busy, colourful photos get more
+     *  threads; simple ones fewer. */
+    public static int autoCount(float[] lab, boolean[] use, float[] detail, int min, int max, double targetDeltaE) {
+        int n = lab.length / 3;
+        // fixed 16k-pixel sample for the scoring
+        int cnt = 0;
+        for (int i = 0; i < n; i++) if (use == null || use[i]) cnt++;
+        int step = Math.max(1, cnt / 16000);
+        float[] smp = new float[(cnt / step + 1) * 3];
+        float[] wt = new float[cnt / step + 1];
+        int m = 0, c = 0;
+        double wsum = 0;
+        for (int i = 0; i < n; i++) {
+            if (use != null && !use[i]) continue;
+            if (c++ % step != 0) continue;
+            smp[m * 3] = lab[i * 3]; smp[m * 3 + 1] = lab[i * 3 + 1]; smp[m * 3 + 2] = lab[i * 3 + 2];
+            // faces and fine detail count more: that is where people judge a portrait
+            wt[m] = 1f + (isSkin(smp[m * 3], smp[m * 3 + 1], smp[m * 3 + 2]) ? 2f : 0f) + (detail == null ? 0f : 2f * detail[i]);
+            wsum += wt[m];
+            m++;
+        }
+        double prev = Double.MAX_VALUE;
+        int best = max;
+        for (int k = min; k <= max; k += 2) {
+            float[] cen = kmeans(lab, use, detail, k, 7);
+            double err = 0;
+            for (int j = 0; j < m; j++) {
+                double bd = Double.MAX_VALUE;
+                for (int q = 0; q < cen.length / 3; q++) bd = Math.min(bd, dist(smp, j, cen, q));
+                err += Math.sqrt(bd) * wt[j];
+            }
+            err /= Math.max(1e-9, wsum);
+            if (System.getProperty("nsw.debug") != null) System.out.printf("auto colours k=%d meanDE=%.2f%n", k, err);
+            if (err <= targetDeltaE || (prev - err) / prev < 0.025) { best = k; break; }
+            prev = err;
+        }
+        return best;
+    }
+
+    static boolean isSkin(float L, float A, float B) {
+        return L > 25 && L < 88 && A > 4 && B > 6 && B < 3.2f * A + 10 && A < 40;
     }
 
     static double dist(float[] a, int i, float[] b, int j) {
