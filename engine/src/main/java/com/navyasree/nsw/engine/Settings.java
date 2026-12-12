@@ -32,7 +32,11 @@ public class Settings {
     /** Moves longer than this get a trim before the jump, mm. */
     public double trimMm = 8.0;
     /** Longest hidden travel run (sewn under areas a darker thread covers later), mm. */
-    public double maxTravelMm = 40.0;
+    public double maxTravelMm = 60.0;
+    /** A thread may travel through its own blended area where its coverage is above this. */
+    public double travelCoverage = 0.15;
+    /** Widen the hidden-travel area by this many grid cells. */
+    public int travelDilate = 3;
     /** Islands smaller than this are merged into their neighbours, mm². */
     public double minRegionMm2 = 3.5;
     /** Blended (top) islands must be this many times bigger than minRegionMm2. */
@@ -57,7 +61,7 @@ public class Settings {
         s.cropToSubject = cropToSubject; s.cropMarginFraction = cropMarginFraction;
         s.cellMm = cellMm; s.rowSpacingMm = rowSpacingMm; s.topRowSpacingMm = topRowSpacingMm;
         s.stitchMm = stitchMm; s.minStitchMm = minStitchMm; s.connectMm = connectMm;
-        s.trimMm = trimMm; s.maxTravelMm = maxTravelMm; s.minRegionMm2 = minRegionMm2; s.blend = blend; s.topIslandFactor = topIslandFactor; s.smoothPasses = smoothPasses;
+        s.trimMm = trimMm; s.maxTravelMm = maxTravelMm; s.travelCoverage = travelCoverage; s.travelDilate = travelDilate; s.minRegionMm2 = minRegionMm2; s.blend = blend; s.topIslandFactor = topIslandFactor; s.smoothPasses = smoothPasses;
         s.saturation = saturation; s.contrast = contrast; s.sharpen = sharpen;
         s.tieStitches = tieStitches;
         return s;

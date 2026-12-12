@@ -157,9 +157,9 @@ public final class Engine {
             boolean[] hide = new boolean[n];
             for (int i = 0; i < n; i++) {
                 int bi = base[i] & 255;
-                hide[i] = bm[i] || (anyT && cov[i] > 0.3f) || (bi != 255 && rank[bi] > oi);
+                hide[i] = bm[i] || (anyT && cov[i] > (float) s.travelCoverage) || (bi != 255 && rank[bi] > oi);
             }
-            em.setHiddenArea(Fill.dilate(hide, gw, gh, 1), gw, gh, cell);
+            em.setHiddenArea(Fill.dilate(hide, gw, gh, s.travelDilate), gw, gh, cell);
             int rgb = ColorLab.toRgb(pal[c * 3], pal[c * 3 + 1], pal[c * 3 + 2]);
             stop++;
             pat.threads.add(new Pattern.Thread(rgb, String.format("%03d", stop),
