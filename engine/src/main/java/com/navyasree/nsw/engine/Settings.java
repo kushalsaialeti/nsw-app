@@ -26,9 +26,15 @@ public class Settings {
     /** Edge strength (0..1) above which a tile counts as detail. */
     public double detailEdge = 0.35;
     /** Pull run ends in by this much in mosaic layers (stops thread spill darkening small tiles), mm. */
-    public double runInsetMm = 0.1;
+    public double runInsetMm = 0.05;
+    /** Find spots no thread covers and patch them with stitches in their own thread. */
+    public boolean fillGaps = true;
+    /** How far a run end may be lengthened to close a seam, mm. */
+    public double gapExtendMm = 0.5;
+    /** Thread half-width used when checking coverage (fraction of thread width). */
+    public double coverageWidth = 0.32;
     /** Shortest run of stitches kept in a blended/mosaic layer, mm. */
-    public double minRunMm = 0.9;
+    public double minRunMm = 0.6;
     /** Mosaic tile size, mm: the photo is dithered on this grid so each tile is one thread
      *  (0 = dither on the fine grid). */
     public double tileMm = 1.0;
@@ -55,7 +61,7 @@ public class Settings {
     /** Nominal stitch length, mm. */
     public double stitchMm = 1.8;
     /** Shortest stitch written, mm (shorter ones are merged). */
-    public double minStitchMm = 0.4;
+    public double minStitchMm = 0.3;
     /** Moves shorter than this are sewn as travel stitches instead of jumps, mm. */
     public double connectMm = 3.5;
     /** Moves up to this length are always sewn straight (e.g. to the next row), mm. */
@@ -136,7 +142,7 @@ public class Settings {
         s.saturation = saturation; s.contrast = contrast; s.sharpen = sharpen;
         s.tieStitches = tieStitches;
         s.autoMinColors = autoMinColors; s.autoMaxColors = autoMaxColors; s.autoTargetDeltaE = autoTargetDeltaE;
-        s.maxTravelOverSewnMm = maxTravelOverSewnMm; s.layerModel = layerModel; s.autoEnhance = autoEnhance; s.enhanceLift = enhanceLift; s.enhanceVibrance = enhanceVibrance; s.skinChroma = skinChroma; s.shadowLift = shadowLift; s.darkChroma = darkChroma; s.whiteChroma = whiteChroma; s.tealToGreen = tealToGreen; s.foliageDarken = foliageDarken; s.textureBoost = textureBoost; s.textureSharpen = textureSharpen; s.textureStd = textureStd; s.legacyVibrance = legacyVibrance; s.faceGentleEnhance = faceGentleEnhance; s.rescueColors = rescueColors; s.rescueDeltaE = rescueDeltaE; s.rescueShare = rescueShare; s.mixMm = mixMm; s.ditherNoise = ditherNoise; s.ditherCandidates = ditherCandidates; s.tileMm = tileMm; s.minRunMm = minRunMm; s.runInsetMm = runInsetMm; s.threadWidthMm = threadWidthMm; s.adaptiveTiles = adaptiveTiles; s.faceBoost = faceBoost; s.faceSharpen = faceSharpen; s.faceMaxLift = faceMaxLift; s.faceMixPasses = faceMixPasses; s.faceLocalContrast = faceLocalContrast; s.faceColorWeight = faceColorWeight; s.faceTileMm = faceTileMm; s.faceStitchMm = faceStitchMm; s.faceMinRunMm = faceMinRunMm; s.faceInsetMm = faceInsetMm; s.faceTravelOwn = faceTravelOwn; s.detailEdge = detailEdge; s.ditherSegMm = ditherSegMm;
+        s.maxTravelOverSewnMm = maxTravelOverSewnMm; s.layerModel = layerModel; s.autoEnhance = autoEnhance; s.enhanceLift = enhanceLift; s.enhanceVibrance = enhanceVibrance; s.skinChroma = skinChroma; s.shadowLift = shadowLift; s.darkChroma = darkChroma; s.whiteChroma = whiteChroma; s.tealToGreen = tealToGreen; s.foliageDarken = foliageDarken; s.textureBoost = textureBoost; s.textureSharpen = textureSharpen; s.textureStd = textureStd; s.legacyVibrance = legacyVibrance; s.faceGentleEnhance = faceGentleEnhance; s.rescueColors = rescueColors; s.rescueDeltaE = rescueDeltaE; s.rescueShare = rescueShare; s.mixMm = mixMm; s.ditherNoise = ditherNoise; s.ditherCandidates = ditherCandidates; s.tileMm = tileMm; s.minRunMm = minRunMm; s.runInsetMm = runInsetMm; s.fillGaps = fillGaps; s.gapExtendMm = gapExtendMm; s.coverageWidth = coverageWidth; s.threadWidthMm = threadWidthMm; s.adaptiveTiles = adaptiveTiles; s.faceBoost = faceBoost; s.faceSharpen = faceSharpen; s.faceMaxLift = faceMaxLift; s.faceMixPasses = faceMixPasses; s.faceLocalContrast = faceLocalContrast; s.faceColorWeight = faceColorWeight; s.faceTileMm = faceTileMm; s.faceStitchMm = faceStitchMm; s.faceMinRunMm = faceMinRunMm; s.faceInsetMm = faceInsetMm; s.faceTravelOwn = faceTravelOwn; s.detailEdge = detailEdge; s.ditherSegMm = ditherSegMm;
         return s;
     }
 }

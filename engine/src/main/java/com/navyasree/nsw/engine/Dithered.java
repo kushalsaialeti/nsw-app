@@ -86,49 +86,71 @@ final class Dithered {
         em.face = face;
         double cell = s.cellMm;
         int stop = 0;
+        Fill.face = face;
+        int layerMinPx = Math.max(1, minPx / Math.max(1, s.topIslandFactor));
+
+        // ---- phase A: plan every layer and record what its thread covers ----
+        Fill.Plan[] plans = new Fill.Plan[kAll];
+        boolean[] covered = s.fillGaps ? new boolean[n] : null;
+        float[] cumA = new float[n];
         for (int oi = 0; oi < kAll; oi++) {
             int c = order[oi];
-            p.update("Stitching colour " + (oi + 1) + " of " + kAll, 30 + 65 * oi / kAll);
-            float[] f = new float[n];
-            boolean any = false;
-            for (int i = 0; i < n; i++) if ((lbl[i] & 255) == c) { f[i] = 1f; any = true; }
-            if (!any) continue;
-            float[] fb1 = Filters.boxBlur(f, gw, gh, mixR);
-            float[] fb2 = Filters.boxBlur(fb1, gw, gh, mixR);
-            // faces: tiles are tiny, so a lighter blend keeps most of each tile solid
-            // (partial-density rows are what show as stripes on foreheads)
-            if (face != null && s.faceMixPasses == 1) {
-                for (int i = 0; i < n; i++) fb2[i] = face[i] ? fb1[i] : fb2[i];
-            }
-            f = fb2;
-            float[] d = new float[n];
-            boolean[] dom = new boolean[n];
-            boolean[] hide = new boolean[n];
-            boolean[] later = new boolean[n];
+            p.update("Planning colour " + (oi + 1) + " of " + kAll, 30 + 30 * oi / kAll);
+            Layer L = layer(c, lbl, face, cumA, total, covExp, gw, gh, mixR, s);
+            if (L == null) continue;
+            plans[oi] = Fill.plan(L.dom, L.d, gw, gh, cell, ANGLES[oi % ANGLES.length], s.rowSpacingMm, s, oi * 0.37, layerMinPx);
+            if (covered != null) Fill.markCoverage(plans[oi], covered, gw, gh, cell, s.threadWidthMm * s.coverageWidth);
+        }
+        // ---- gaps: first lengthen runs into neighbouring uncovered cells (no new runs) ----
+        boolean[] hole = null;
+        if (covered != null) {
+            boolean[] inDesign = new boolean[n];
+            for (int i = 0; i < n; i++) inDesign[i] = lbl[i] != -1;
+            int ext = 0;
+            for (int oi = kAll - 1; oi >= 0; oi--)      // darker threads first: they sit on top
+                if (plans[oi] != null) ext += Fill.extendIntoHoles(plans[oi], covered, inDesign, gw, gh, cell, s.gapExtendMm);
+            if (System.getProperty("nsw.debug") != null) System.out.printf("run ends extended: %d cells%n", ext);
+            hole = new boolean[n];
+            int holes = 0, design = 0;
             for (int i = 0; i < n; i++) {
-                cum[i] += f[i];
-                float want = cum[i] > 1e-4f ? Math.min(1f, f[i] / cum[i]) : 0f;
-                // thread is wider than the row spacing, so a share p of the rows covers more
-                // than p of the area: invert coverage = 1 - (1 - p)^(width / spacing)
-                d[i] = want >= 1f ? 1f : (float) (1 - Math.pow(1 - want, covExp));
-                dom[i] = d[i] > 0.06f;
-                // hidden travel: own area, or where later (darker) threads will cover most of it
-                later[i] = (total[i] - cum[i]) > (float) s.hiddenUnderLater;
-                hide[i] = d[i] > (float) s.travelCoverage || later[i];
+                if (lbl[i] == -1) continue;
+                design++;
+                if (!covered[i]) { hole[i] = true; holes++; }
             }
-            em.setHiddenArea(Fill.dilate(hide, gw, gh, s.travelDilate), later, gw, gh, cell);
-            boolean[] own = new boolean[n];
-            for (int i = 0; i < n; i++) own[i] = d[i] >= (float) s.faceTravelOwn;
-            em.ownStrong = own;
+            // only real holes (>= ~1 mm²) get patch stitches; specks are closed by the extension
+            Regions.Components hc = Regions.label(hole, gw, gh);
+            int minHole = (int) Math.ceil(1.0 / (cell * cell));
+            for (int i = 0; i < n; i++) if (hole[i] && hc.area[hc.label[i]] < minHole) hole[i] = false;
+            if (System.getProperty("nsw.debug") != null)
+                System.out.printf("gaps before patching: %.2f%% of design cells%n", 100.0 * holes / Math.max(1, design));
+        }
+
+        // ---- phase B: sew each layer, then its patches ----
+        for (int oi = 0; oi < kAll; oi++) {
+            int c = order[oi];
+            p.update("Stitching colour " + (oi + 1) + " of " + kAll, 60 + 35 * oi / kAll);
+            Layer L = layer(c, lbl, face, cum, total, covExp, gw, gh, mixR, s);
+            if (L == null) continue;
+            em.setHiddenArea(Fill.dilate(L.hide, gw, gh, s.travelDilate), L.later, gw, gh, cell);
+            em.ownStrong = L.own;
             int rgb = ColorLab.toRgb(pal[c * 3], pal[c * 3 + 1], pal[c * 3 + 2]);
             stop++;
             pat.threads.add(new Pattern.Thread(rgb, String.format("%03d", stop),
                     c == bgIdx ? "Background" : String.format("#%06X", rgb)));
             if (stop > 1) em.colorChange();
             int tr0 = em.trims, j0 = em.jumps, v0 = em.travels;
-            Fill.face = face;
-            Fill.fill(em, dom, d, gw, gh, cell, ANGLES[oi % ANGLES.length], s.rowSpacingMm, s, oi * 0.37,
-                    Math.max(1, minPx / Math.max(1, s.topIslandFactor)));
+            Fill.sew(em, plans[oi], s);
+            if (hole != null) {
+                boolean[] pm = new boolean[n];
+                boolean anyP = false;
+                for (int i = 0; i < n; i++) if (hole[i] && (lbl[i] & 255) == c) { pm[i] = true; anyP = true; }
+                if (anyP) {
+                    pm = Fill.dilate(pm, gw, gh, 1);
+                    for (int i = 0; i < n; i++) pm[i] &= lbl[i] != -1;
+                    Fill.Plan patch = Fill.plan(pm, null, gw, gh, cell, ANGLES[oi % ANGLES.length], s.rowSpacingMm, s, oi * 0.37 + 0.5, 1);
+                    Fill.sew(em, patch, s);
+                }
+            }
             if (System.getProperty("nsw.debug") != null)
                 System.out.printf("stop %2d L=%5.1f rgb=%06X trims=%d jumps=%d travels=%d%n", stop, pal[c * 3], rgb,
                         em.trims - tr0, em.jumps - j0, em.travels - v0);
@@ -143,6 +165,37 @@ final class Dithered {
                 : (bgThread ? s.backgroundRgb : 0xFFFFFF);
         r.colorsUsed = stop;
         return r;
+    }
+
+    static final class Layer { float[] d; boolean[] dom, hide, later, own; }
+
+    /** Density and travel maps of one thread layer; advances cum (shares of lighter threads). */
+    static Layer layer(int c, byte[] lbl, boolean[] face, float[] cum, float[] total, double covExp,
+                       int gw, int gh, int mixR, Settings s) {
+        int n = gw * gh;
+        float[] f = new float[n];
+        boolean any = false;
+        for (int i = 0; i < n; i++) if ((lbl[i] & 255) == c) { f[i] = 1f; any = true; }
+        if (!any) return null;
+        float[] fb1 = Filters.boxBlur(f, gw, gh, mixR);
+        float[] fb2 = Filters.boxBlur(fb1, gw, gh, mixR);
+        if (face != null && s.faceMixPasses == 1) for (int i = 0; i < n; i++) fb2[i] = face[i] ? fb1[i] : fb2[i];
+        f = fb2;
+        Layer L = new Layer();
+        L.d = new float[n]; L.dom = new boolean[n]; L.hide = new boolean[n]; L.later = new boolean[n]; L.own = new boolean[n];
+        for (int i = 0; i < n; i++) {
+            cum[i] += f[i];
+            float want = cum[i] > 1e-4f ? Math.min(1f, f[i] / cum[i]) : 0f;
+            // thread is wider than the row spacing, so a share p of the rows covers more
+            // than p of the area: invert coverage = 1 - (1 - p)^(width / spacing)
+            L.d[i] = want >= 1f ? 1f : (float) (1 - Math.pow(1 - want, covExp));
+            L.dom[i] = L.d[i] > 0.06f;
+            // hidden travel: own area, or where later (darker) threads will cover most of it
+            L.later[i] = (total[i] - cum[i]) > (float) s.hiddenUnderLater;
+            L.hide[i] = L.d[i] > (float) s.travelCoverage || L.later[i];
+            L.own[i] = L.d[i] >= (float) s.faceTravelOwn;
+        }
+        return L;
     }
 
     /** Average the photo over tile x tile cells, dither those, and paint the result back. */

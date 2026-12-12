@@ -24,12 +24,24 @@ final class Fill {
     static double faceCell;
 
     static final class Run {
-        final int row; final double v, u0, u1;
+        final int row; final double v; double u0, u1;
         Run(int row, double v, double u0, double u1) { this.row = row; this.v = v; this.u0 = u0; this.u1 = u1; }
+    }
+
+    /** Planned stitch runs of one layer (one angle), ready to be checked and sewn. */
+    static final class Plan {
+        final List<List<Run>> regions = new ArrayList<>();
+        double ca, sa, seed; boolean top;
     }
 
     static void fill(Emitter em, boolean[] mask, float[] cov, int gw, int gh, double cell,
                      double angleDeg, double spacing, Settings s, double seed, int minPx) {
+        sew(em, plan(mask, cov, gw, gh, cell, angleDeg, spacing, s, seed, minPx), s);
+    }
+
+    static Plan plan(boolean[] mask, float[] cov, int gw, int gh, double cell,
+                     double angleDeg, double spacing, Settings s, double seed, int minPx) {
+        Plan plan = new Plan();
         boolean top = cov != null;
         faceW = gw; faceCell = cell;
         // join nearby islands of the same layer into one region (gaps < ~1 mm)
@@ -41,7 +53,8 @@ final class Fill {
         double ca = Math.cos(a), sa = Math.sin(a);
         double step = cell * 0.5;
         double minRun = top ? s.minRunMm : 0.3;
-        List<List<Run>> regions = new ArrayList<>();
+        plan.ca = ca; plan.sa = sa; plan.seed = seed; plan.top = top;
+        List<List<Run>> regions = plan.regions;
         for (int id = 0; id < comps.count; id++) {
             if (area[id] < (top ? minPx * s.topIslandFactor : minPx)) continue;
             int x0 = comps.bbox[id * 4], y0 = comps.bbox[id * 4 + 1];
@@ -101,11 +114,55 @@ final class Fill {
             }
             if (!runs.isEmpty()) regions.add(runs);
         }
-        // build chains region by region, then sew all chains nearest-first
+        return plan;
+    }
+
+    /** Sew a plan: chains region by region, all chains nearest-first. */
+    static void sew(Emitter em, Plan plan, Settings s) {
         List<Run[]> chains = new ArrayList<>();
-        int maxRowGap = top ? 9 : 2;
-        for (List<Run> runs : regions) buildChains(runs, maxRowGap, s.connectMm, chains);
-        sewChains(em, chains, ca, sa, s, seed);
+        int maxRowGap = plan.top ? 9 : 2;
+        for (List<Run> runs : plan.regions) buildChains(runs, maxRowGap, s.connectMm, chains);
+        sewChains(em, chains, plan.ca, plan.sa, s, plan.seed);
+    }
+
+    /** Lengthens run ends that stop just short of an uncovered cell (closes hairline seams
+     *  between neighbouring colours without adding any new runs, so no extra trims). */
+    static int extendIntoHoles(Plan plan, boolean[] covered, boolean[] inDesign, int gw, int gh, double cell, double maxExt) {
+        int ext = 0;
+        double step = cell;
+        for (List<Run> runs : plan.regions)
+            for (Run r : runs) {
+                for (int side = 0; side < 2; side++) {
+                    double grown = 0;
+                    while (grown + step <= maxExt + 1e-9) {
+                        double u = side == 0 ? r.u1 + step * 0.75 : r.u0 - step * 0.75;
+                        double x = u * plan.ca - r.v * plan.sa, y = u * plan.sa + r.v * plan.ca;
+                        int gx = (int) (x / cell), gy = (int) (y / cell);
+                        if (gx < 0 || gy < 0 || gx >= gw || gy >= gh) break;
+                        int i = gy * gw + gx;
+                        if (covered[i] || !inDesign[i]) break;
+                        if (side == 0) r.u1 += step; else r.u0 -= step;
+                        covered[i] = true; grown += step; ext++;
+                    }
+                }
+            }
+        return ext;
+    }
+
+    /** Marks grid cells covered by the plan's thread (runs drawn ~thread width wide). */
+    static void markCoverage(Plan plan, boolean[] covered, int gw, int gh, double cell, double halfWidth) {
+        double step = cell * 0.5;
+        for (List<Run> runs : plan.regions)
+            for (Run r : runs) {
+                for (double u = r.u0 - halfWidth; u <= r.u1 + halfWidth + 1e-9; u += step) {
+                    for (double t = -halfWidth; t <= halfWidth + 1e-9; t += step) {
+                        double v = r.v + t;
+                        double x = u * plan.ca - v * plan.sa, y = u * plan.sa + v * plan.ca;
+                        int gx = (int) (x / cell), gy = (int) (y / cell);
+                        if (gx >= 0 && gy >= 0 && gx < gw && gy < gh) covered[gy * gw + gx] = true;
+                    }
+                }
+            }
     }
 
     /** Link runs into back-and-forth columns. */
