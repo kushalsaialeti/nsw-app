@@ -25,7 +25,30 @@ final class Dithered {
         int n = gw * gh;
         int kAll = kFg + (bgThread ? 1 : 0);
         p.update("Mixing thread colours", 25);
-        byte[] lbl = diffuse(lab, fg, pal, kFg, gw, gh);
+        byte[] lbl;
+        int tile = (int) Math.round(s.tileMm / s.cellMm);
+        if (tile >= 2) {
+            // mosaic: dither on a coarser tile grid, each tile becomes one thread
+            int tw = (gw + tile - 1) / tile, th = (gh + tile - 1) / tile;
+            float[] tl = new float[tw * th * 3];
+            boolean[] tfg = new boolean[tw * th];
+            int[] tc = new int[tw * th];
+            for (int y = 0; y < gh; y++)
+                for (int x = 0; x < gw; x++) {
+                    int i = y * gw + x;
+                    if (!fg[i]) continue;
+                    int t = (y / tile) * tw + x / tile;
+                    tl[t * 3] += lab[i * 3]; tl[t * 3 + 1] += lab[i * 3 + 1]; tl[t * 3 + 2] += lab[i * 3 + 2]; tc[t]++;
+                }
+            for (int t = 0; t < tw * th; t++)
+                if (tc[t] > 0) { tl[t * 3] /= tc[t]; tl[t * 3 + 1] /= tc[t]; tl[t * 3 + 2] /= tc[t]; tfg[t] = true; }
+            byte[] tlab = diffuse(tl, tfg, pal, kFg, tw, th, (float) s.ditherNoise);
+            lbl = new byte[n];
+            for (int y = 0; y < gh; y++)
+                for (int x = 0; x < gw; x++) lbl[y * gw + x] = tlab[(y / tile) * tw + x / tile];
+        } else {
+            lbl = diffuse(lab, fg, pal, kFg, gw, gh, (float) s.ditherNoise);
+        }
         for (int i = 0; i < n; i++) if (!fg[i]) lbl[i] = (byte) (bgThread ? bgIdx : -1);
 
         // light -> dark, background first
@@ -87,13 +110,15 @@ final class Dithered {
         r.pattern = Pattern.centred(pat);
         r.gridW = gw; r.gridH = gh; r.cellMm = cell;
         r.target = new int[n];
-        for (int i = 0; i < n; i++) r.target[i] = fg[i] ? g.rgb[i] : (bgThread ? s.backgroundRgb : 0xFFFFFF);
+        for (int i = 0; i < n; i++) r.target[i] = fg[i] ? ColorLab.toRgb(lab[i * 3], lab[i * 3 + 1], lab[i * 3 + 2])
+                : (bgThread ? s.backgroundRgb : 0xFFFFFF);
         r.colorsUsed = stop;
         return r;
     }
 
     /** Serpentine Floyd–Steinberg error diffusion in Lab, foreground pixels only. */
-    static byte[] diffuse(float[] lab, boolean[] fg, float[] pal, int k, int w, int h) {
+    static byte[] diffuse(float[] lab, boolean[] fg, float[] pal, int k, int w, int h, float noise) {
+        java.util.Random rnd = new java.util.Random(11);
         int n = w * h;
         float[] e = new float[n * 3];
         byte[] out = new byte[n];
@@ -103,7 +128,8 @@ final class Dithered {
                 int x = ltr ? xi : w - 1 - xi;
                 int i = y * w + x;
                 if (!fg[i]) continue;
-                float L = lab[i * 3] + e[i * 3], A = lab[i * 3 + 1] + e[i * 3 + 1], B = lab[i * 3 + 2] + e[i * 3 + 2];
+                float nz = noise > 0 ? (float) (rnd.nextGaussian() * noise) : 0f;
+                float L = lab[i * 3] + e[i * 3] + nz, A = lab[i * 3 + 1] + e[i * 3 + 1], B = lab[i * 3 + 2] + e[i * 3 + 2];
                 int best = 0; float bd = Float.MAX_VALUE;
                 for (int c = 0; c < k; c++) {
                     float dl = L - pal[c * 3], da = A - pal[c * 3 + 1], db = B - pal[c * 3 + 2];
@@ -112,7 +138,7 @@ final class Dithered {
                 }
                 out[i] = (byte) best;
                 // clamp the error so it cannot run away into streaks
-                float el = clamp(L - pal[best * 3]), ea = clamp(A - pal[best * 3 + 1]), eb = clamp(B - pal[best * 3 + 2]);
+                float el = clamp(L - nz - pal[best * 3]), ea = clamp(A - pal[best * 3 + 1]), eb = clamp(B - pal[best * 3 + 2]);
                 int dx = ltr ? 1 : -1;
                 spread(e, fg, w, h, x + dx, y, el, ea, eb, 7f / 16);
                 spread(e, fg, w, h, x - dx, y + 1, el, ea, eb, 3f / 16);

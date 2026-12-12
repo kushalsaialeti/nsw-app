@@ -14,17 +14,25 @@ public class Settings {
     public int layerModel = 2;
     /** Length of the irregular dither segments along a row, mm (0 = whole-row dithering). */
     public double ditherSegMm = 1.0;
+    /** Random lightness noise added before dithering (ΔE units): blends neighbouring tones
+     *  into each other so skin shades smoothly instead of in flat bands. */
+    public double ditherNoise = 0.0;
+    /** Mosaic tile size, mm: the photo is dithered on this grid so each tile is one thread
+     *  (0 = dither on the fine grid). */
+    public double tileMm = 1.0;
     /** Radius over which dithered thread shares are averaged, mm. */
-    public double mixMm = 0.75;
+    public double mixMm = 0.5;
     /** Replace the background with a plain light fill (needs a mask). */
     public boolean removeBackground = true;
     /** Background thread colour when the background is replaced (RGB). */
     public int backgroundRgb = 0xF3F0EB;
+    /** Pick the background thread from the photo's own backdrop (light, soft tint). */
+    public boolean autoBackground = true;
     /** Stitch the background at all. False leaves bare fabric around the people. */
     public boolean stitchBackground = true;
     /** Crop the design to the people (mask bounding box) plus this margin. */
-    public boolean cropToSubject = false;
-    public double cropMarginFraction = 0.06;
+    public boolean cropToSubject = true;
+    public double cropMarginFraction = 0.03;
 
     /** Grid cell size used for colour analysis, mm. Smaller = more detail. */
     public double cellMm = 0.25;
@@ -57,10 +65,15 @@ public class Settings {
     /** Blending strength between the two nearest threads (0 = flat colours). */
     public double blend = 1.0;
 
+    /** Automatic photo enhancement (levels, midtone lift, vibrance) like a phone gallery's auto button. */
+    public boolean autoEnhance = true;
+    public double enhanceLift = 3.0;       // midtone lightness lift, L units
+    public double enhanceVibrance = 0.20;  // extra chroma for muted colours
+    public double skinChroma = 0.78;       // skin chroma multiplier
     /** Image tweaks before conversion. */
-    public double saturation = 1.06;
-    public double contrast = 1.06;
-    public double sharpen = 0.9;
+    public double saturation = 1.0;
+    public double contrast = 1.0;
+    public double sharpen = 0.4;
 
     /** Lock stitches before trims and after jumps. */
     public boolean tieStitches = true;
@@ -68,7 +81,7 @@ public class Settings {
     public Settings copy() {
         Settings s = new Settings();
         s.widthMm = widthMm; s.colors = colors; s.removeBackground = removeBackground;
-        s.backgroundRgb = backgroundRgb; s.stitchBackground = stitchBackground;
+        s.backgroundRgb = backgroundRgb; s.autoBackground = autoBackground; s.stitchBackground = stitchBackground;
         s.cropToSubject = cropToSubject; s.cropMarginFraction = cropMarginFraction;
         s.cellMm = cellMm; s.rowSpacingMm = rowSpacingMm; s.topRowSpacingMm = topRowSpacingMm;
         s.stitchMm = stitchMm; s.minStitchMm = minStitchMm; s.connectMm = connectMm;
@@ -76,7 +89,7 @@ public class Settings {
         s.saturation = saturation; s.contrast = contrast; s.sharpen = sharpen;
         s.tieStitches = tieStitches;
         s.autoMinColors = autoMinColors; s.autoMaxColors = autoMaxColors; s.autoTargetDeltaE = autoTargetDeltaE;
-        s.maxTravelOverSewnMm = maxTravelOverSewnMm; s.layerModel = layerModel; s.mixMm = mixMm; s.ditherSegMm = ditherSegMm;
+        s.maxTravelOverSewnMm = maxTravelOverSewnMm; s.layerModel = layerModel; s.autoEnhance = autoEnhance; s.enhanceLift = enhanceLift; s.enhanceVibrance = enhanceVibrance; s.skinChroma = skinChroma; s.mixMm = mixMm; s.ditherNoise = ditherNoise; s.tileMm = tileMm; s.ditherSegMm = ditherSegMm;
         return s;
     }
 }
