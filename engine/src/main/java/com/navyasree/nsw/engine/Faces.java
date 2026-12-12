@@ -103,4 +103,86 @@ final class Faces {
             lab[i * 3] = (float) Math.max(0, Math.min(100, l));
         }
     }
+
+    /** Eyes, brows, nostrils, lip line and lips inside a face: cells clearly darker than the
+     *  surrounding skin (over ~3 mm) or clearly redder than it, grown by ~0.5 mm. These get the
+     *  finest mosaic and the shortest stitches so the expression survives in thread. */
+    static boolean[] features(float[] lab, boolean[] face, int w, int h, double cellMm, double darkThr, double redThr) {
+        int n = w * h;
+        float[] L = new float[n], A = new float[n], m = new float[n];
+        for (int i = 0; i < n; i++) { L[i] = lab[i * 3]; A[i] = lab[i * 3 + 1]; m[i] = face[i] ? 1f : 0f; }
+        float[] Lm = new float[n], Am = new float[n];
+        for (int i = 0; i < n; i++) { Lm[i] = L[i] * m[i]; Am[i] = A[i] * m[i]; }
+        int r = Math.max(2, (int) Math.round(3.0 / cellMm));
+        float[] bm = Filters.boxBlur(Filters.boxBlur(m, w, h, r), w, h, r);
+        float[] bL = Filters.boxBlur(Filters.boxBlur(Lm, w, h, r), w, h, r);
+        float[] bA = Filters.boxBlur(Filters.boxBlur(Am, w, h, r), w, h, r);
+        // features live inside the head: away from the face outline (hair line, jaw) and not
+        // down on the neck/necklace, which skin blobs often include. Per blob, keep the top
+        // part, about 1.3x as tall as the blob is wide.
+        boolean[] inner = erode(face, w, h, Math.max(1, (int) Math.round(1.5 / cellMm)));
+        Regions.Components fc = Regions.label(face, w, h);
+        int nc = fc.area.length;
+        int[] x0 = new int[nc], x1 = new int[nc], y0 = new int[nc];
+        java.util.Arrays.fill(x0, Integer.MAX_VALUE); java.util.Arrays.fill(y0, Integer.MAX_VALUE);
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++) {
+                int i = y * w + x;
+                if (!face[i]) continue;
+                int k = fc.label[i];
+                if (k < 0) continue;
+                x0[k] = Math.min(x0[k], x); x1[k] = Math.max(x1[k], x); y0[k] = Math.min(y0[k], y);
+            }
+        boolean[] f = new boolean[n];
+        for (int i = 0; i < n; i++) {
+            if (!inner[i] || bm[i] < 0.05f) continue;
+            int k = fc.label[i];
+            if (k < 0 || i / w > y0[k] + 1.3 * (x1[k] - x0[k] + 1)) continue;
+            float meanL = bL[i] / bm[i], meanA = bA[i] / bm[i];
+            f[i] = L[i] < meanL - darkThr || A[i] > meanA + redThr;
+        }
+        // drop single specks (skin noise), then grow a little so whole features are covered
+        boolean[] core = erode(Fill.dilate(f, w, h, 1), w, h, 1);
+        Regions.Components c = Regions.label(core, w, h);
+        int minPx = (int) Math.ceil(0.5 / (cellMm * cellMm));
+        for (int i = 0; i < n; i++) if (core[i] && c.area[c.label[i]] < minPx) core[i] = false;
+        boolean[] g = Fill.dilate(core, w, h, Math.max(1, (int) Math.round(0.5 / cellMm)));
+        for (int i = 0; i < n; i++) g[i] &= face[i];
+        return g;
+    }
+
+    /** Extra crispness for the features themselves (two-sided, small radius). */
+    static void sharpenFeatures(float[] lab, boolean[] feat, int w, int h, double cellMm, double amount) {
+        int n = w * h;
+        float[] L = new float[n];
+        for (int i = 0; i < n; i++) L[i] = lab[i * 3];
+        int r = Math.max(1, (int) Math.round(0.4 / cellMm));
+        float[] b = Filters.boxBlur(Filters.boxBlur(L, w, h, r), w, h, r);
+        for (int i = 0; i < n; i++) {
+            if (!feat[i]) continue;
+            double d = amount * (L[i] - b[i]);
+            d = Math.max(-10, Math.min(4, d));
+            lab[i * 3] = (float) Math.max(0, Math.min(100, L[i] + d));
+        }
+    }
+
+    /** Evens out the colour (not the lightness) of skin: blotchy pink/yellow speckle in a
+     *  photo turns into patches of different threads once dithered. Features keep theirs. */
+    static void smoothSkinColour(float[] lab, boolean[] face, boolean[] feat, int w, int h, double cellMm, double radiusMm) {
+        int n = w * h;
+        float[] m = new float[n], A = new float[n], B = new float[n];
+        for (int i = 0; i < n; i++) {
+            boolean skin = face[i] && (feat == null || !feat[i]);
+            m[i] = skin ? 1f : 0f; A[i] = lab[i * 3 + 1] * m[i]; B[i] = lab[i * 3 + 2] * m[i];
+        }
+        int r = Math.max(1, (int) Math.round(radiusMm / cellMm));
+        float[] bm = Filters.boxBlur(Filters.boxBlur(m, w, h, r), w, h, r);
+        float[] bA = Filters.boxBlur(Filters.boxBlur(A, w, h, r), w, h, r);
+        float[] bB = Filters.boxBlur(Filters.boxBlur(B, w, h, r), w, h, r);
+        for (int i = 0; i < n; i++) {
+            if (m[i] == 0f || bm[i] < 0.2f) continue;
+            lab[i * 3 + 1] = bA[i] / bm[i];
+            lab[i * 3 + 2] = bB[i] / bm[i];
+        }
+    }
 }

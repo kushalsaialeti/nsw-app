@@ -20,6 +20,7 @@ final class Dithered {
 
     /** Patterned areas (set by the engine): dithered on the fine tile grid like faces. */
     static boolean[] texture;
+    static boolean[] features;
 
     private static final double[] ANGLES = {45, 135, 0, 90, 22.5, 112.5, 67.5, 157.5, 30, 120, 60, 150};
 
@@ -58,6 +59,14 @@ final class Dithered {
                         for (int y = ty * tile; y < Math.min(gh, ty * tile + tile); y++)
                             for (int x = tx * tile; x < Math.min(gw, tx * tile + tile); x++) lbl[y * gw + x] = fineL[y * gw + x];
                     }
+                // facial features: finest tiles of all
+                if (features != null) {
+                    int ft = Math.max(1, (int) Math.round(s.featureTileMm / s.cellMm));
+                    if (ft < fine) {
+                        byte[] ff = tileDither(lab, fg, pal, kFg, gw, gh, ft, s);
+                        for (int i = 0; i < n; i++) if (features[i]) lbl[i] = ff[i];
+                    }
+                }
             } else lbl = coarse;
         } else {
             lbl = diffuse(lab, fg, pal, kFg, gw, gh, (float) s.ditherNoise, s.ditherCandidates);
@@ -180,6 +189,7 @@ final class Dithered {
         float[] fb1 = Filters.boxBlur(f, gw, gh, mixR);
         float[] fb2 = Filters.boxBlur(fb1, gw, gh, mixR);
         if (face != null && s.faceMixPasses == 1) for (int i = 0; i < n; i++) fb2[i] = face[i] ? fb1[i] : fb2[i];
+        else if (face != null && s.faceMixPasses == 0) for (int i = 0; i < n; i++) fb2[i] = face[i] ? f[i] : fb2[i];
         f = fb2;
         Layer L = new Layer();
         L.d = new float[n]; L.dom = new boolean[n]; L.hide = new boolean[n]; L.later = new boolean[n]; L.own = new boolean[n];
