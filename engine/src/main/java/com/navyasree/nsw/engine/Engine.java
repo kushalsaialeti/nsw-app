@@ -45,7 +45,7 @@ public final class Engine {
         p.update("Preparing photo", 2);
         boolean useMask = s.removeBackground && src.mask != null;
         RgbImage img = src;
-        if (useMask && s.cropToSubject) img = cropToMask(img, s.cropMarginFraction);
+        if (useMask && s.cropToSubject) img = cropToRefinedMask(img, s);
 
         int gw = (int) Math.round(s.widthMm / s.cellMm);
         int gh = (int) Math.round((double) img.height * gw / img.width);
@@ -67,6 +67,7 @@ public final class Engine {
             lab[i * 3 + 1] *= (float) s.saturation;
             lab[i * 3 + 2] *= (float) s.saturation;
         }
+        if (s.autoEnhance) Enhance.apply(lab, useMask ? g.mask : null, n, s);
         boolean[] fg;
         if (useMask) {
             p.update("Cutting out the people", 15);
@@ -88,7 +89,23 @@ public final class Engine {
         kFg = cen.length / 3;
         int kAll = kFg + (bgThread ? 1 : 0);
         float[] pal = Arrays.copyOf(cen, kAll * 3);
-        if (bgThread) ColorLab.toLab(s.backgroundRgb, pal, kFg * 3);
+        if (bgThread) {
+            if (s.autoBackground) {
+                // background thread from the photo's own backdrop: its average colour,
+                // made light and soft so the people stand out
+                double bl = 0, ba = 0, bb = 0; int bn = 0;
+                for (int i = 0; i < n; i++) if (!fg[i]) { bl += lab[i * 3]; ba += lab[i * 3 + 1]; bb += lab[i * 3 + 2]; bn++; }
+                if (bn > 0) {
+                    bl /= bn; ba /= bn; bb /= bn;
+                    double c = Math.hypot(ba, bb), keep = c > 1e-6 ? Math.min(6.0, c * 0.5) / c : 0;
+                    pal[kFg * 3] = (float) Math.max(88, Math.min(94, bl + 10));
+                    pal[kFg * 3 + 1] = (float) (ba * keep);
+                    pal[kFg * 3 + 2] = (float) (bb * keep);
+                    s = s.copy();
+                    s.backgroundRgb = ColorLab.toRgb(pal[kFg * 3], pal[kFg * 3 + 1], pal[kFg * 3 + 2]);
+                } else ColorLab.toLab(s.backgroundRgb, pal, kFg * 3);
+            } else ColorLab.toLab(s.backgroundRgb, pal, kFg * 3);
+        }
         int bgIdx = bgThread ? kFg : -1;
 
         if (s.layerModel == 2) {
@@ -201,11 +218,35 @@ public final class Engine {
         r.pattern = Pattern.centred(pat);
         r.gridW = gw; r.gridH = gh; r.cellMm = cell;
         r.target = new int[n];
-        for (int i = 0; i < n; i++) r.target[i] = fg[i] ? g.rgb[i] : (bgThread ? s.backgroundRgb : 0xFFFFFF);
+        for (int i = 0; i < n; i++) r.target[i] = fg[i] ? ColorLab.toRgb(lab[i * 3], lab[i * 3 + 1], lab[i * 3 + 2])
+                : (bgThread ? s.backgroundRgb : 0xFFFFFF);
         r.colorsUsed = kAll;
         r.millis = System.currentTimeMillis() - t0;
         p.update("Done", 100);
         return r;
+    }
+
+    /** Crop to the people using a cleaned-up mask computed quickly at 1 mm resolution,
+     *  so stray blobs in the raw segmentation do not widen the crop. */
+    static RgbImage cropToRefinedMask(RgbImage img, Settings s) {
+        double cell = 1.0;
+        int w = (int) Math.round(s.widthMm / cell), h = (int) Math.round((double) img.height * w / img.width);
+        RgbImage g = img.resize(w, h);
+        float[] lab = new float[w * h * 3];
+        for (int i = 0; i < w * h; i++) ColorLab.toLab(g.rgb[i], lab, i * 3);
+        boolean[] fg = MaskRefine.refine(g.mask, lab, w, h, cell);
+        int x0 = w, y0 = h, x1 = -1, y1 = -1;
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+                if (fg[y * w + x]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+        if (x1 < 0) return img;
+        double m = s.cropMarginFraction;
+        int mx = (int) ((x1 - x0) * m), my = (int) ((y1 - y0) * m);
+        x0 = Math.max(0, x0 - mx); y0 = Math.max(0, y0 - my); x1 = Math.min(w - 1, x1 + mx); y1 = Math.min(h - 1, y1 + my);
+        double sx = (double) img.width / w, sy = (double) img.height / h;
+        int px0 = (int) Math.floor(x0 * sx), py0 = (int) Math.floor(y0 * sy);
+        int px1 = Math.min(img.width, (int) Math.ceil((x1 + 1) * sx)), py1 = Math.min(img.height, (int) Math.ceil((y1 + 1) * sy));
+        return img.crop(px0, py0, px1 - px0, py1 - py0);
     }
 
     static RgbImage cropToMask(RgbImage img, double margin) {
