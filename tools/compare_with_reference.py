@@ -3,6 +3,7 @@ worksheet image of the same photo). Each region is aligned on its own through th
 (global SIFT fit refined by coarse-to-fine ECC) and compared at ~1 mm and ~0.5 mm.
 Paths at the top are for the test photo; edit them for other references.
 usage: compare_with_reference.py outDir label [saveImage]"""
+import sys, cv2, numpy as np
 d, label = sys.argv[1], sys.argv[2]
 save = sys.argv[3] if len(sys.argv) > 3 else None
 W = cv2.imread('/home/claude/iter/wilcom_design.png')
