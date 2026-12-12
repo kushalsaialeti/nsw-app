@@ -11,6 +11,7 @@ import java.io.*;
  *  java -cp ... com.navyasree.nsw.desktop.Main photo.jpg outDir [mask.png] [widthMm] [colors] */
 public final class Main {
     public static void main(String[] a) throws Exception {
+        if (a.length == 1 && a[0].equals("--selftest")) { selfTest(); return; }
         if (a.length < 2) {
             System.err.println("usage: Main photo outDir [mask.png|-] [widthMm] [colors]");
             System.exit(2);
@@ -52,6 +53,50 @@ public final class Main {
         Preview pv = Preview.render(r.pattern, 4.0, -1, 0xFAFAF8);
         save(pv, new File(outDir, base + "_preview.png"));
         System.out.println("done in " + r.millis + " ms, commands " + r.pattern.size());
+    }
+
+    /** Synthetic "portrait" (gradient background, skin-coloured head, dark hair and
+     *  a teal shirt) run through the whole pipeline; fails loudly if anything is off. */
+    static void selfTest() throws Exception {
+        int w = 600, h = 450;
+        int[] px = new int[w * h];
+        byte[] m = new byte[w * h];
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++) {
+                int c = (120 + x / 6) << 16 | (140 + y / 8) << 8 | 160;
+                double hx = (x - 300) / 90.0, hy = (y - 170) / 115.0;
+                boolean head = hx * hx + hy * hy < 1, hair = head && y < 110;
+                boolean shirt = y > 270 && Math.abs(x - 300) < 200 - (y - 270) / 3;
+                if (shirt) c = 0x1E6464; else if (hair) c = 0x201814; else if (head) c = 0xC8885F;
+                if ((x / 20 + y / 20) % 7 == 0 && shirt) c = 0xE0D8C0;   // pattern on the shirt
+                px[y * w + x] = c;
+                m[y * w + x] = (byte) (head || shirt ? 255 : 0);
+            }
+        RgbImage img = new RgbImage(w, h, px);
+        img.mask = m;
+        Settings s = new Settings();
+        s.widthMm = 150; s.colors = 8;
+        Engine.Result r = Engine.convert(img, s, null);
+        Stats st = Stats.of(r.pattern);
+        ByteArrayOutputStream dst = new ByteArrayOutputStream(), pdf = new ByteArrayOutputStream();
+        DstWriter.write(r.pattern, dst);
+        Worksheet.write(r.pattern, new Worksheet.Info(), pdf);
+        System.out.printf("selftest: %d stitches, %d colours, %d trims, %.0fx%.0f mm, dst %d B, pdf %d B, %d ms%n",
+                st.stitches, st.colors, st.trims, st.widthMm(), st.heightMm(), dst.size(), pdf.size(), r.millis);
+        check(st.stitches > 5000, "too few stitches");
+        check(st.colors >= 3 && st.colors <= 8, "unexpected colour count " + st.colors);
+        check(Math.abs(st.widthMm() - 150) < 15, "width off: " + st.widthMm());
+        check(st.maxStitch <= 12.1, "stitch too long");
+        byte[] d = dst.toByteArray();
+        check(new String(d, 0, 3, java.nio.charset.StandardCharsets.US_ASCII).equals("LA:"), "bad DST header");
+        check((d.length - 512) % 3 == 0 && (d[d.length - 1] & 255) == 0xF3, "bad DST body");
+        byte[] p = pdf.toByteArray();
+        check(new String(p, 0, 8, java.nio.charset.StandardCharsets.US_ASCII).startsWith("%PDF-1.4"), "bad PDF");
+        System.out.println("selftest OK");
+    }
+
+    static void check(boolean ok, String msg) {
+        if (!ok) throw new IllegalStateException("selftest failed: " + msg);
     }
 
     static RgbImage load(File f) throws IOException {
