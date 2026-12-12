@@ -52,6 +52,9 @@ public final class Main {
         try (OutputStream o = new BufferedOutputStream(new FileOutputStream(new File(outDir, base + ".exp")))) {
             ExpWriter.write(r.pattern, o);
         }
+        try (OutputStream o = new BufferedOutputStream(new FileOutputStream(new File(outDir, base + ".pes")))) {
+            PesWriter.write(r.pattern, o);
+        }
         Worksheet.Info info = new Worksheet.Info();
         info.designName = base;
         try (OutputStream o = new BufferedOutputStream(new FileOutputStream(new File(outDir, base + "_worksheet.pdf")))) {

@@ -3,7 +3,7 @@
 Offline photo-to-embroidery for Android. Pick any photo (a person, a group,
 anything), and NSW turns it into a photo-stitch embroidery design and saves:
 
-- a machine file: **DST** (Tajima), plus EXP (Melco), PES (Brother), JEF (Janome)
+- machine files: **DST** (Tajima and most commercial machines), EXP (Melco), PES (Brother / Baby Lock)
 - a **PDF production worksheet** with stop sequence and colour film
 - a thread-shaded **PNG preview**
 

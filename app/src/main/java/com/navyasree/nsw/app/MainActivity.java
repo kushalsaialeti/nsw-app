@@ -45,7 +45,7 @@ import java.util.concurrent.Executors;
 public class MainActivity extends AppCompatActivity {
 
     private static final String[] MACHINES = {"Tajima (DST)", "Melco (EXP)", "Barudan / ZSK (DST)",
-            "Brother / Baby Lock (DST)", "Janome (DST)", "Other DST machine"};
+            "Brother / Baby Lock (PES)", "Janome (DST)", "Other DST machine"};
 
     private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "nsw-engine");
@@ -133,7 +133,7 @@ public class MainActivity extends AppCompatActivity {
         batch.setOnClickListener(v -> new AlertDialog.Builder(this)
                 .setTitle("Batch convert")
                 .setMessage("Pick up to 30 photos. Each one is converted with the settings on this screen "
-                        + "and saved as its own folder (DST, EXP, PDF and preview) in a folder you choose.")
+                        + "and saved as its own folder (DST, EXP, PES, PDF and preview) in a folder you choose.")
                 .setPositiveButton("Pick photos", (d, w) -> pickMany.launch(imagesOnly))
                 .setNegativeButton("Cancel", null).show());
         convert.setOnClickListener(v -> convertCurrent());
@@ -292,7 +292,7 @@ public class MainActivity extends AppCompatActivity {
                         + "Colours   %d   (changes %d)%n"
                         + "Trims     %,d%n"
                         + "Thread    %,.0f m top · %,.0f m bobbin%n"
-                        + "Files     %s.dst / .exp / _worksheet.pdf / _preview.png",
+                        + "Files     %s .dst .exp .pes + PDF + PNG",
                 st.widthMm(), st.heightMm(), st.widthMm() / 25.4, st.heightMm() / 25.4,
                 st.stitches, st.colors, st.colorChanges, st.trims, st.threadM(), st.bobbinM(), o.name));
         swatches.removeAllViews();

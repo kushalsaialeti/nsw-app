@@ -11,6 +11,7 @@ import com.navyasree.nsw.engine.Settings;
 import com.navyasree.nsw.engine.Stats;
 import com.navyasree.nsw.engine.io.DstWriter;
 import com.navyasree.nsw.engine.io.ExpWriter;
+import com.navyasree.nsw.engine.io.PesWriter;
 import com.navyasree.nsw.engine.io.Worksheet;
 
 import java.io.BufferedOutputStream;
@@ -20,13 +21,13 @@ import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.List;
 
-/** One photo in, one finished design folder out: DST, EXP, PDF worksheet, preview PNG. */
+/** One photo in, one finished design folder out: DST, EXP, PES, PDF worksheet, preview PNG. */
 final class Converter {
     private Converter() {}
 
     static final class Output {
         String name;
-        File dir, dst, exp, pdf, png;
+        File dir, dst, exp, pes, pdf, png;
         Bitmap preview;
         Stats stats;
         Pattern pattern;
@@ -36,7 +37,7 @@ final class Converter {
 
         List<File> all() {
             List<File> l = new ArrayList<>();
-            l.add(dst); l.add(exp); l.add(pdf); l.add(png);
+            l.add(dst); l.add(exp); l.add(pes); l.add(pdf); l.add(png);
             return l;
         }
     }
@@ -80,10 +81,12 @@ final class Converter {
         o.dir = Files.designDir(ctx, name);
         o.dst = new File(o.dir, name + ".dst");
         o.exp = new File(o.dir, name + ".exp");
+        o.pes = new File(o.dir, name + ".pes");
         o.pdf = new File(o.dir, name + "_worksheet.pdf");
         o.png = new File(o.dir, name + "_preview.png");
         try (OutputStream out = new BufferedOutputStream(new FileOutputStream(o.dst))) { DstWriter.write(p, out); }
         try (OutputStream out = new BufferedOutputStream(new FileOutputStream(o.exp))) { ExpWriter.write(p, out); }
+        try (OutputStream out = new BufferedOutputStream(new FileOutputStream(o.pes))) { PesWriter.write(p, out); }
         Worksheet.Info info = new Worksheet.Info();
         info.designName = name;
         info.machineFormat = machine;
