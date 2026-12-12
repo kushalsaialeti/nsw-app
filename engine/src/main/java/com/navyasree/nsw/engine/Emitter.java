@@ -42,7 +42,7 @@ final class Emitter {
 
     boolean canTravel(double x0, double y0, double x1, double y1) {
         double d = Math.hypot(x1 - x0, y1 - y0);
-        return d <= s.connectMm || (d <= s.maxTravelMm && hiddenPath(x0, y0, x1, y1));
+        return d <= s.freeTravelMm || (d <= s.maxTravelMm && (hide == null ? d <= s.connectMm : hiddenPath(x0, y0, x1, y1)));
     }
 
     private boolean hiddenPath(double x0, double y0, double x1, double y1) {
@@ -70,7 +70,9 @@ final class Emitter {
     void moveTo(double nx, double ny) {
         double d = has ? Math.hypot(nx - x, ny - y) : Double.MAX_VALUE;
         if (!needJump && d < 1e-3) return;
-        if (!needJump && d <= s.connectMm) { stitchTo(nx, ny); return; }
+        // tiny hops (next row) are always sewn; longer ones only if they stay hidden
+        if (!needJump && d <= s.freeTravelMm) { stitchTo(nx, ny); return; }
+        if (!needJump && d <= s.connectMm && (hide == null || hiddenPath(x, y, nx, ny))) { stitchTo(nx, ny); return; }
         if (!needJump && d <= s.maxTravelMm && hiddenPath(x, y, nx, ny)) {
             travels++; stitchTo(nx, ny); return;
         }
