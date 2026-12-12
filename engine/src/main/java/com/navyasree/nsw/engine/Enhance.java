@@ -27,15 +27,22 @@ final class Enhance {
             // midtone lift: strongest at L=50, none at black or white
             double t = l / 100.0;
             l += s.enhanceLift * 4 * t * (1 - t);
-            lab[i * 3] = (float) Math.max(0, Math.min(100, l));
+            // shadow lift: dark clothes and hair open up (peak +shadowLift at L 30, none above 60),
+            // so their pattern and texture still read in thread
+            if (l < 60) l += s.shadowLift * Math.sin(Math.PI * l / 60.0);
             double a = lab[i * 3 + 1], b = lab[i * 3 + 2];
             double c = Math.sqrt(a * a + b * b);
+            boolean skin = Palette.isSkin(lab[i * 3], (float) a, (float) b);
+            lab[i * 3] = (float) Math.max(0, Math.min(100, l));
             double boost;
-            if (Palette.isSkin(lab[i * 3], (float) a, (float) b)) {
+            if (skin) {
                 // thread makes skin look more orange than the photo: tone it toward a soft peach
                 boost = s.skinChroma;
+            } else if (l < 25) {
+                // near-black (hair, beard): neutral, so it reads as black hair, not brown mud
+                boost = s.darkChroma;
             } else {
-                boost = 1 + s.enhanceVibrance * Math.max(0, 1 - c / 70.0);
+                boost = 1 + s.enhanceVibrance * Math.max(0, 1 - c / 90.0);
             }
             lab[i * 3 + 1] = (float) (a * boost);
             lab[i * 3 + 2] = (float) (b * boost);

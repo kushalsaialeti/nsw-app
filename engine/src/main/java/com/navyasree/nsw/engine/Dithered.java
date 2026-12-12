@@ -87,7 +87,14 @@ final class Dithered {
             boolean any = false;
             for (int i = 0; i < n; i++) if ((lbl[i] & 255) == c) { f[i] = 1f; any = true; }
             if (!any) continue;
-            f = Filters.boxBlur(Filters.boxBlur(f, gw, gh, mixR), gw, gh, mixR);
+            float[] fb1 = Filters.boxBlur(f, gw, gh, mixR);
+            float[] fb2 = Filters.boxBlur(fb1, gw, gh, mixR);
+            // faces: tiles are tiny, so a lighter blend keeps most of each tile solid
+            // (partial-density rows are what show as stripes on foreheads)
+            if (face != null && s.faceMixPasses == 1) {
+                for (int i = 0; i < n; i++) fb2[i] = face[i] ? fb1[i] : fb2[i];
+            }
+            f = fb2;
             float[] d = new float[n];
             boolean[] dom = new boolean[n];
             boolean[] hide = new boolean[n];

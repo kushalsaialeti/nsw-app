@@ -104,6 +104,7 @@ public final class Palette {
             m++;
         }
         double prev = Double.MAX_VALUE;
+        boolean prevSmall = false;
         int best = max;
         for (int k = min; k <= max; k += 2) {
             float[] cen = kmeans(lab, use, detail, k, 7);
@@ -115,7 +116,11 @@ public final class Palette {
             }
             err /= Math.max(1e-9, wsum);
             if (System.getProperty("nsw.debug") != null) System.out.printf("auto colours k=%d meanDE=%.2f%n", k, err);
-            if (err <= targetDeltaE || (prev - err) / prev < 0.025) { best = k; break; }
+            // stop when good enough, or after two small gains in a row (one alone is often
+            // just k-means randomness)
+            boolean small = (prev - err) / prev < 0.025;
+            if (err <= targetDeltaE || (small && prevSmall)) { best = small && prevSmall ? k - 2 : k; break; }
+            prevSmall = small;
             prev = err;
         }
         return best;

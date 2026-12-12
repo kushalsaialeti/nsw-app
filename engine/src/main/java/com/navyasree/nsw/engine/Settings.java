@@ -59,7 +59,9 @@ public class Settings {
     /** Moves up to this length are always sewn straight (e.g. to the next row), mm. */
     public double freeTravelMm = 1.0;
     /** Longest move for which a hidden detour is searched, mm. */
-    public double routeMaxMm = 8.0;
+    public double routeMaxMm = 40.0;
+    /** How far a hidden detour may stray from the straight line, mm. */
+    public double routeMarginMm = 8.0;
     /** Moves longer than this get a trim before the jump, mm. */
     public double trimMm = 8.0;
     /** Longest hidden travel run (sewn under areas a darker thread covers later), mm. */
@@ -84,13 +86,16 @@ public class Settings {
     /** Automatic photo enhancement (levels, midtone lift, vibrance) like a phone gallery's auto button. */
     public boolean autoEnhance = true;
     public double enhanceLift = 3.0;       // midtone lightness lift, L units
-    public double enhanceVibrance = 0.20;  // extra chroma for muted colours
+    public double enhanceVibrance = 0.50;  // extra chroma for clothes and jewellery
+    public double shadowLift = 11.0;       // lightness added to dark tones (peak at L 30)
+    public double darkChroma = 0.6;        // chroma of near-black tones
     public double skinChroma = 0.78;       // skin chroma multiplier
     /** Faces: found automatically and stitched with extra care. */
     public boolean faceBoost = true;
     public double faceSharpen = 1.0;        // unsharp amount on face lightness
     public double faceLocalContrast = 0.25; // 4 mm local contrast on faces
-    public double faceMaxLift = 3.0;        // sharpening may brighten face pixels by at most this (L)
+    public double faceMaxLift = 3.0;
+    public int faceMixPasses = 2;           // colour-mixing blur passes on faces (1 = lighter)        // sharpening may brighten face pixels by at most this (L)
     public double faceColorWeight = 0.6;    // extra weight of face pixels when choosing threads
     public double faceTileMm = 0.5;         // mosaic tile size on faces
     public double faceStitchMm = 1.3;       // stitch length on faces
@@ -112,11 +117,11 @@ public class Settings {
         s.cropToSubject = cropToSubject; s.cropMarginFraction = cropMarginFraction;
         s.cellMm = cellMm; s.rowSpacingMm = rowSpacingMm; s.topRowSpacingMm = topRowSpacingMm;
         s.stitchMm = stitchMm; s.minStitchMm = minStitchMm; s.connectMm = connectMm;
-        s.trimMm = trimMm; s.freeTravelMm = freeTravelMm; s.routeMaxMm = routeMaxMm; s.hiddenUnderLater = hiddenUnderLater; s.maxTravelMm = maxTravelMm; s.travelCoverage = travelCoverage; s.travelDilate = travelDilate; s.minRegionMm2 = minRegionMm2; s.blend = blend; s.topIslandFactor = topIslandFactor; s.smoothPasses = smoothPasses;
+        s.trimMm = trimMm; s.freeTravelMm = freeTravelMm; s.routeMaxMm = routeMaxMm; s.routeMarginMm = routeMarginMm; s.hiddenUnderLater = hiddenUnderLater; s.maxTravelMm = maxTravelMm; s.travelCoverage = travelCoverage; s.travelDilate = travelDilate; s.minRegionMm2 = minRegionMm2; s.blend = blend; s.topIslandFactor = topIslandFactor; s.smoothPasses = smoothPasses;
         s.saturation = saturation; s.contrast = contrast; s.sharpen = sharpen;
         s.tieStitches = tieStitches;
         s.autoMinColors = autoMinColors; s.autoMaxColors = autoMaxColors; s.autoTargetDeltaE = autoTargetDeltaE;
-        s.maxTravelOverSewnMm = maxTravelOverSewnMm; s.layerModel = layerModel; s.autoEnhance = autoEnhance; s.enhanceLift = enhanceLift; s.enhanceVibrance = enhanceVibrance; s.skinChroma = skinChroma; s.mixMm = mixMm; s.ditherNoise = ditherNoise; s.ditherCandidates = ditherCandidates; s.tileMm = tileMm; s.minRunMm = minRunMm; s.threadWidthMm = threadWidthMm; s.adaptiveTiles = adaptiveTiles; s.faceBoost = faceBoost; s.faceSharpen = faceSharpen; s.faceMaxLift = faceMaxLift; s.faceLocalContrast = faceLocalContrast; s.faceColorWeight = faceColorWeight; s.faceTileMm = faceTileMm; s.faceStitchMm = faceStitchMm; s.faceMinRunMm = faceMinRunMm; s.faceInsetMm = faceInsetMm; s.faceTravelOwn = faceTravelOwn; s.detailEdge = detailEdge; s.ditherSegMm = ditherSegMm;
+        s.maxTravelOverSewnMm = maxTravelOverSewnMm; s.layerModel = layerModel; s.autoEnhance = autoEnhance; s.enhanceLift = enhanceLift; s.enhanceVibrance = enhanceVibrance; s.skinChroma = skinChroma; s.shadowLift = shadowLift; s.darkChroma = darkChroma; s.mixMm = mixMm; s.ditherNoise = ditherNoise; s.ditherCandidates = ditherCandidates; s.tileMm = tileMm; s.minRunMm = minRunMm; s.threadWidthMm = threadWidthMm; s.adaptiveTiles = adaptiveTiles; s.faceBoost = faceBoost; s.faceSharpen = faceSharpen; s.faceMaxLift = faceMaxLift; s.faceMixPasses = faceMixPasses; s.faceLocalContrast = faceLocalContrast; s.faceColorWeight = faceColorWeight; s.faceTileMm = faceTileMm; s.faceStitchMm = faceStitchMm; s.faceMinRunMm = faceMinRunMm; s.faceInsetMm = faceInsetMm; s.faceTravelOwn = faceTravelOwn; s.detailEdge = detailEdge; s.ditherSegMm = ditherSegMm;
         return s;
     }
 }
