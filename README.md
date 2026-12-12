@@ -63,6 +63,12 @@ Scored with `tools/score.py`: colour error ΔE between the thread preview and th
 | v1.4 face pass, routed travel | 4.3 / 5.0 ¹ | 0.89 / 0.81 ¹ | 22 (auto) | 344k | 744 |
 | v1.5 Wilcom-matched colours, whiter whites, no stray lines | see ² | 0.90 / 0.84 ² | 23 (auto) | 353k | 663 |
 | v1.6 faces back to the gentle v1.4 look, clothes keep v1.5 colours | face 4.9 ² | 0.90 / 0.86 ² | 23 (auto) | 348k | 672 |
+| v1.7 texture pass (jasmine, brocade), kurta and leaves matched to Wilcom | face 4.9 ² | 0.88 / 0.87 ² | 23 (auto) | 351k | 703 |
+
+`tools/compare_with_reference.py` aligns the Wilcom worksheet image region by region and compares faces,
+garlands, jacket, kurta and sari. It showed that the Wilcom design was made from a different version of the
+photo (the bride sits ~2% further right and the Wilcom frame extends below the supplied photo), so an exact
+pixel match is not possible from this photo; differences are judged region by region and by eye.
 | Wilcom reference | – | – | 19 | 436k | 404 |
 
 (v1.2 and later are scored against the enhanced picture they aim for.)
