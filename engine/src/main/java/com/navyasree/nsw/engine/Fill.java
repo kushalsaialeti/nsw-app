@@ -164,6 +164,9 @@ final class Fill {
             int e = -1;
             for (int q = 0; q < cn && e < 0; q++)
                 if (!em.hasPos() || em.canTravel(px, py, ex[cand[q]], ey[cand[q]])) e = cand[q];
+            // no straight hidden move: try hidden detours to the few nearest chains
+            for (int q = 0; q < Math.min(cn, 4) && e < 0; q++)
+                if (em.canReach(px, py, ex[cand[q]], ey[cand[q]])) e = cand[q];
             if (e < 0) e = cn > 0 ? cand[0] : idx.nearest(px, py);
             int ci = e / 2;
             boolean reverse = (e & 1) == 1;

@@ -73,16 +73,23 @@ final class Emitter {
     }
 
     /** Breadth-first search for a hidden path on the grid; sews it as a few straight hops. */
-    private boolean route(double x0, double y0, double x1, double y1) {
+    /** True if a move from (x0,y0) can be sewn without a jump (straight or routed), nothing emitted. */
+    boolean canReach(double x0, double y0, double x1, double y1) {
+        if (canTravel(x0, y0, x1, y1)) return true;
+        double d = Math.hypot(x1 - x0, y1 - y0);
+        return hide != null && d <= s.routeMaxMm && route(x0, y0, x1, y1, false);
+    }
+
+    private boolean route(double x0, double y0, double x1, double y1, boolean emit) {
         int sx = (int) (x0 / cell), sy = (int) (y0 / cell), tx = (int) (x1 / cell), ty = (int) (y1 / cell);
         if (sx < 0 || sy < 0 || tx < 0 || ty < 0 || sx >= gw || sy >= gh || tx >= gw || ty >= gh) return false;
-        int margin = (int) Math.ceil(3.0 / cell);
+        int margin = (int) Math.ceil(s.routeMarginMm / cell);
         int bx0 = Math.max(0, Math.min(sx, tx) - margin), by0 = Math.max(0, Math.min(sy, ty) - margin);
         int bx1 = Math.min(gw - 1, Math.max(sx, tx) + margin), by1 = Math.min(gh - 1, Math.max(sy, ty) + margin);
         if (seen == null) { seen = new int[gw * gh]; from = new int[gw * gh]; queue = new int[gw * gh]; }
         stamp++;
         int straightCells = Math.max(Math.abs(tx - sx), Math.abs(ty - sy));
-        int maxSteps = (int) (straightCells * 2.2) + 6;
+        int maxSteps = (int) (straightCells * 2.5) + 8;
         int start = sy * gw + sx, goal = ty * gw + tx;
         int qh = 0, qt = 0;
         queue[qt++] = start; seen[start] = stamp; from[start] = -1;
@@ -106,6 +113,7 @@ final class Emitter {
             }
         }
         if (!found) return false;
+        if (!emit) return true;
         // path cells goal -> start
         int len = 0;
         for (int c = goal; c != -1; c = from[c]) len++;
@@ -168,7 +176,7 @@ final class Emitter {
         }
         // no straight hidden line: look for a hidden detour (like a digitiser routing
         // travel under the fill) before falling back to a jump
-        if (!needJump && hide != null && d <= s.routeMaxMm && route(x, y, nx, ny)) {
+        if (!needJump && hide != null && d <= s.routeMaxMm && route(x, y, nx, ny, true)) {
             travels++; routed++; return;
         }
         jumps++;
