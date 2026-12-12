@@ -143,6 +143,8 @@ public class MainActivity extends AppCompatActivity {
         findViewById(R.id.sharePdf).setOnClickListener(v -> { if (last != null) Files.share(this, java.util.Collections.singletonList(last.pdf), "Share PDF"); });
         findViewById(R.id.shareAll).setOnClickListener(v -> { if (last != null) Files.share(this, last.all(), "Share design files"); });
 
+        // make sure the app's own storage folder exists (also used by the CI phone test)
+        getExternalFilesDir(null);
         handleShareIntent(getIntent());
     }
 
