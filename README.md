@@ -64,6 +64,7 @@ Scored with `tools/score.py`: colour error ΔE between the thread preview and th
 | v1.5 Wilcom-matched colours, whiter whites, no stray lines | see ² | 0.90 / 0.84 ² | 23 (auto) | 353k | 663 |
 | v1.6 faces back to the gentle v1.4 look, clothes keep v1.5 colours | face 4.9 ² | 0.90 / 0.86 ² | 23 (auto) | 348k | 672 |
 | v1.7 texture pass (jasmine, brocade), kurta and leaves matched to Wilcom | face 4.9 ² | 0.88 / 0.87 ² | 23 (auto) | 351k | 703 |
+| v1.8 eyes/brows/lips found and stitched finest, smoother skin with own skin shades, gaps closed (bare fabric 1.3% → 0.6%) | 6.1 / 4.9 ² | 0.90 / 0.86 ² | 30 (auto) | 429k | 1016 |
 
 `tools/compare_with_reference.py` aligns the Wilcom worksheet image region by region and compares faces,
 garlands, jacket, kurta and sari. It showed that the Wilcom design was made from a different version of the

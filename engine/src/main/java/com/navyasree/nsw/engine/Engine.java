@@ -106,7 +106,19 @@ public final class Engine {
             Faces.sharpen(lab, face, gw, gh, s.cellMm, s.faceSharpen, s.faceLocalContrast, s.faceMaxLift);
             for (int i = 0; i < n; i++) L[i] = lab[i * 3];
         }
-        boolean[] texture = s.textureBoost ? Faces.texture(lab, fg, face, gw, gh, s.cellMm, s.textureStd) : null;
+        boolean[] features = null;
+        if (face != null && s.faceFeatures) {
+            features = Faces.features(lab, face, gw, gh, s.cellMm, s.featureDark, s.featureRed);
+            if (s.featureSharpen > 0) Faces.sharpenFeatures(lab, features, gw, gh, s.cellMm, s.featureSharpen);
+            if (System.getProperty("nsw.debug") != null) {
+                int fc = 0, ff = 0; for (int i = 0; i < n; i++) { if (face[i]) fc++; if (features[i]) ff++; }
+                System.out.printf("face features: %.1f%% of face%n", 100.0 * ff / Math.max(1, fc));
+            }
+        }
+        if (face != null && s.skinSmoothMm > 0) Faces.smoothSkinColour(lab, face, features, gw, gh, s.cellMm, s.skinSmoothMm);
+        Dithered.features = features;
+        Fill.features = features;
+                boolean[] texture = s.textureBoost ? Faces.texture(lab, fg, face, gw, gh, s.cellMm, s.textureStd) : null;
         if (texture != null) {
             p.update("Sharpening patterns and flowers", 18);
             Faces.sharpenTexture(lab, texture, gw, gh, s.cellMm, s.textureSharpen);
@@ -128,6 +140,14 @@ public final class Engine {
             int room = (s.colors > 0 ? s.colors : s.autoMaxColors) - (bgThread ? 1 : 0) - kFg;
             if (room > 0)
                 cen = Palette.rescue(lab, fg, cen, kFg, Math.min(room, s.rescueColors), s.rescueDeltaE, s.rescueShare);
+            kFg = cen.length / 3;
+        }
+        if (face != null && s.faceShades > 0 && s.colors <= 0) {
+            // skin tones in between the chosen threads show up as stripes of two alternating
+            // threads; give the faces a few shades of their own where they are far off
+            boolean[] skin = new boolean[n];
+            for (int i = 0; i < n; i++) skin[i] = face[i] && fg[i] && (features == null || !features[i]);
+            cen = Palette.rescue(lab, skin, cen, kFg, s.faceShades, s.faceShadeDeltaE, 0.04);
             kFg = cen.length / 3;
         }
         int kAll = kFg + (bgThread ? 1 : 0);
