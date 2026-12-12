@@ -67,9 +67,10 @@ public final class Preview {
                 // shading across the strand: bright centre, dark edges, darker strand ends
                 double across = Math.min(1, d / hw);
                 double along = Math.min(t, 1 - t) * len;
-                double shade = facing * (1.12 - 0.42 * across * across) * (along < hw ? 0.85 + 0.15 * along / hw : 1);
-                int r = clamp(cr * shade + 18 * (1 - across)), g = clamp(cg * shade + 18 * (1 - across)),
-                        b = clamp(cb * shade + 18 * (1 - across));
+                // calibrated so that a solid fill averages to the thread's own colour
+                double shade = 1.10 * facing * (1.12 - 0.42 * across * across) * (along < hw ? 0.85 + 0.15 * along / hw : 1);
+                int r = clamp(cr * shade + 12 * (1 - across) - 4), g = clamp(cg * shade + 12 * (1 - across) - 4),
+                        b = clamp(cb * shade + 12 * (1 - across) - 4);
                 int i = yy * width + xx;
                 int o = rgb[i];
                 int or = (o >> 16) & 255, og = (o >> 8) & 255, ob = o & 255;
