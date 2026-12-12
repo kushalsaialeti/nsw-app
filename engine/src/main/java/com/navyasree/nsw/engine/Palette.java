@@ -149,7 +149,8 @@ public final class Palette {
         float[] out = Arrays.copyOf(pal, (k + extra.length / 3) * 3);
         System.arraycopy(extra, 0, out, k * 3, extra.length);
         if (System.getProperty("nsw.debug") != null)
-            System.out.printf("rescue: %d far pixels (%.1f%%) -> %d extra threads%n", cnt, 100.0 * cnt / tot, extra.length / 3);
+        {   System.out.printf("rescue: %d far pixels (%.1f%%) -> %d extra threads%n", cnt, 100.0 * cnt / tot, extra.length / 3);
+            for (int c = 0; c < extra.length / 3; c++) System.out.printf("   + L%.0f a%.0f b%.0f%n", extra[c * 3], extra[c * 3 + 1], extra[c * 3 + 2]); }
         return out;
     }
 

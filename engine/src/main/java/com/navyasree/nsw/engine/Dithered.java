@@ -21,6 +21,8 @@ final class Dithered {
     /** Patterned areas (set by the engine): dithered on the fine tile grid like faces. */
     static boolean[] texture;
     static boolean[] features;
+    /** Thread kept for lips and bindis only (-1: none). */
+    static int featureOnly = -1;
 
     private static final double[] ANGLES = {45, 135, 0, 90, 22.5, 112.5, 67.5, 157.5, 30, 120, 60, 150};
 
@@ -70,6 +72,21 @@ final class Dithered {
             } else lbl = coarse;
         } else {
             lbl = diffuse(lab, fg, pal, kFg, gw, gh, (float) s.ditherNoise, s.ditherCandidates);
+        }
+        if (featureOnly >= 0) {
+            // the lip thread stays on lips and bindis: elsewhere (a reddish ear, a cheek) use
+            // the nearest other thread
+            for (int i = 0; i < n; i++) {
+                if ((lbl[i] & 255) != featureOnly || (features != null && features[i])) continue;
+                int best = -1; double bd = Double.MAX_VALUE;
+                for (int c = 0; c < kFg; c++) {
+                    if (c == featureOnly) continue;
+                    double dl = lab[i * 3] - pal[c * 3], da = lab[i * 3 + 1] - pal[c * 3 + 1], db = lab[i * 3 + 2] - pal[c * 3 + 2];
+                    double dd = dl * dl + da * da + db * db;
+                    if (dd < bd) { bd = dd; best = c; }
+                }
+                lbl[i] = (byte) best;
+            }
         }
         for (int i = 0; i < n; i++) if (!fg[i]) lbl[i] = (byte) (bgThread ? bgIdx : -1);
 
@@ -190,6 +207,10 @@ final class Dithered {
         float[] fb2 = Filters.boxBlur(fb1, gw, gh, mixR);
         if (face != null && s.faceMixPasses == 1) for (int i = 0; i < n; i++) fb2[i] = face[i] ? fb1[i] : fb2[i];
         else if (face != null && s.faceMixPasses == 0) for (int i = 0; i < n; i++) fb2[i] = face[i] ? f[i] : fb2[i];
+        if (features != null && s.featureMixPasses < 2) {
+            float[] src = s.featureMixPasses == 0 ? f : fb1;
+            for (int i = 0; i < n; i++) if (features[i]) fb2[i] = src[i];
+        }
         f = fb2;
         Layer L = new Layer();
         L.d = new float[n]; L.dom = new boolean[n]; L.hide = new boolean[n]; L.later = new boolean[n]; L.own = new boolean[n];
@@ -199,6 +220,9 @@ final class Dithered {
             // thread is wider than the row spacing, so a share p of the rows covers more
             // than p of the area: invert coverage = 1 - (1 - p)^(width / spacing)
             L.d[i] = want >= 1f ? 1f : (float) (1 - Math.pow(1 - want, covExp));
+            // in unblended features a thread wider than its tile spills onto its neighbours,
+            // so sew them a little thinner
+            if (features != null && features[i] && s.featureMixPasses < 2) L.d[i] *= (float) s.featureDensity;
             L.dom[i] = L.d[i] > 0.06f;
             // hidden travel: own area, or where later (darker) threads will cover most of it
             L.later[i] = (total[i] - cum[i]) > (float) s.hiddenUnderLater;

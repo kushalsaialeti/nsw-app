@@ -152,6 +152,26 @@ final class Faces {
     }
 
     /** Extra crispness for the features themselves (two-sided, small radius). */
+    /** Lips and other clearly red feature parts get more saturated (embroidery loses colour). */
+    static void boostLips(float[] lab, boolean[] face, boolean[] feat, int w, int h, double cellMm, double boost) {
+        int n = w * h;
+        float[] m = new float[n], A = new float[n];
+        for (int i = 0; i < n; i++) { boolean sk = face[i] && !feat[i]; m[i] = sk ? 1f : 0f; A[i] = sk ? lab[i * 3 + 1] : 0f; }
+        int r = Math.max(2, (int) Math.round(3.0 / cellMm));
+        float[] bm = Filters.boxBlur(Filters.boxBlur(m, w, h, r), w, h, r);
+        float[] bA = Filters.boxBlur(Filters.boxBlur(A, w, h, r), w, h, r);
+        for (int i = 0; i < n; i++) {
+            if (!feat[i] || bm[i] < 0.05f) continue;
+            float skinA = bA[i] / bm[i];
+            float extra = lab[i * 3 + 1] - skinA;
+            if (extra < 4) continue;
+            double t = Math.min(1, (extra - 4) / 6);           // fade in, no hard edge
+            double k = 1 + (boost - 1) * t;
+            lab[i * 3 + 1] = (float) Math.min(70, lab[i * 3 + 1] * k);
+            lab[i * 3 + 2] = (float) (lab[i * 3 + 2] * (1 + (k - 1) * 0.5));
+        }
+    }
+
     static void sharpenFeatures(float[] lab, boolean[] feat, int w, int h, double cellMm, double amount) {
         int n = w * h;
         float[] L = new float[n];
@@ -161,14 +181,14 @@ final class Faces {
         for (int i = 0; i < n; i++) {
             if (!feat[i]) continue;
             double d = amount * (L[i] - b[i]);
-            d = Math.max(-10, Math.min(4, d));
+            d = Math.max(-12, Math.min(6, d));
             lab[i * 3] = (float) Math.max(0, Math.min(100, L[i] + d));
         }
     }
 
     /** Evens out the colour (not the lightness) of skin: blotchy pink/yellow speckle in a
      *  photo turns into patches of different threads once dithered. Features keep theirs. */
-    static void smoothSkinColour(float[] lab, boolean[] face, boolean[] feat, int w, int h, double cellMm, double radiusMm) {
+    static void smoothSkinColour(float[] lab, boolean[] face, boolean[] feat, int w, int h, double cellMm, double radiusMm, double shine) {
         int n = w * h;
         float[] m = new float[n], A = new float[n], B = new float[n];
         for (int i = 0; i < n; i++) {
@@ -179,6 +199,17 @@ final class Faces {
         float[] bm = Filters.boxBlur(Filters.boxBlur(m, w, h, r), w, h, r);
         float[] bA = Filters.boxBlur(Filters.boxBlur(A, w, h, r), w, h, r);
         float[] bB = Filters.boxBlur(Filters.boxBlur(B, w, h, r), w, h, r);
+        // shine: flash highlights on foreheads and cheeks become pale thread patches; keep
+        // only part of how far they rise above the skin around them (~4 mm)
+        float[] bL = null;
+        if (shine < 1) {
+            float[] Lm = new float[n];
+            for (int i = 0; i < n; i++) Lm[i] = lab[i * 3] * m[i];
+            int r4 = Math.max(2, (int) Math.round(4.0 / cellMm));
+            float[] bm4 = Filters.boxBlur(Filters.boxBlur(m, w, h, r4), w, h, r4);
+            bL = Filters.boxBlur(Filters.boxBlur(Lm, w, h, r4), w, h, r4);
+            for (int i = 0; i < n; i++) bL[i] = bm4[i] > 0.05f ? bL[i] / bm4[i] : lab[i * 3];
+        }
         for (int i = 0; i < n; i++) {
             if (m[i] == 0f || bm[i] < 0.2f) continue;
             float a = bA[i] / bm[i], b = bB[i] / bm[i];
@@ -186,6 +217,10 @@ final class Faces {
             if (Math.hypot(lab[i * 3 + 1] - a, lab[i * 3 + 2] - b) > 16) continue;
             lab[i * 3 + 1] = a;
             lab[i * 3 + 2] = b;
+            if (bL != null) {
+                float over = lab[i * 3] - bL[i] - 3;
+                if (over > 0) lab[i * 3] -= (float) (over * (1 - shine));
+            }
         }
     }
 }

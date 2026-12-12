@@ -33,11 +33,19 @@ public class Settings {
     public boolean faceFeatures = true;
     public double skinSmoothMm = 1.5;
     public int faceShades = 6;
+    public int featureShades = 3;
+    public double featureShadeDeltaE = 7;
+    /** 0: features are sewn as exact mosaic (no blending with neighbours), 2: blended like the rest. */
+    public int featureMixPasses = 1;
+    public double featureDensity = 1.0;
+    public double lipBoost = 1.3;
+    /** Share of a face highlight's rise above the skin that is kept (1 = all). */
+    public double faceShine = 1.0;
     public double faceShadeDeltaE = 4;
     public double featureDark = 10, featureRed = 8, featureSharpen = 0;
-    public double featureTileMm = 0.25, featureStitchMm = 1.3, featureMinRunMm = 0.6;
+    public double featureTileMm = 0.25, featureStitchMm = 1.3, featureMinRunMm = 0.45;
     /** How far a run end may be lengthened to close a seam, mm. */
-    public double gapExtendMm = 0.5;
+    public double gapExtendMm = 0.25;
     /** Thread half-width used when checking coverage (fraction of thread width). */
     public double coverageWidth = 0.32;
     /** Shortest run of stitches kept in a blended/mosaic layer, mm. */
@@ -149,7 +157,7 @@ public class Settings {
         s.saturation = saturation; s.contrast = contrast; s.sharpen = sharpen;
         s.tieStitches = tieStitches;
         s.autoMinColors = autoMinColors; s.autoMaxColors = autoMaxColors; s.autoTargetDeltaE = autoTargetDeltaE;
-        s.maxTravelOverSewnMm = maxTravelOverSewnMm; s.layerModel = layerModel; s.autoEnhance = autoEnhance; s.enhanceLift = enhanceLift; s.enhanceVibrance = enhanceVibrance; s.skinChroma = skinChroma; s.shadowLift = shadowLift; s.darkChroma = darkChroma; s.whiteChroma = whiteChroma; s.tealToGreen = tealToGreen; s.foliageDarken = foliageDarken; s.textureBoost = textureBoost; s.textureSharpen = textureSharpen; s.textureStd = textureStd; s.legacyVibrance = legacyVibrance; s.faceGentleEnhance = faceGentleEnhance; s.rescueColors = rescueColors; s.rescueDeltaE = rescueDeltaE; s.rescueShare = rescueShare; s.mixMm = mixMm; s.ditherNoise = ditherNoise; s.ditherCandidates = ditherCandidates; s.tileMm = tileMm; s.minRunMm = minRunMm; s.runInsetMm = runInsetMm; s.fillGaps = fillGaps; s.faceFeatures = faceFeatures; s.skinSmoothMm = skinSmoothMm; s.faceShades = faceShades; s.faceShadeDeltaE = faceShadeDeltaE; s.featureDark = featureDark; s.featureRed = featureRed; s.featureSharpen = featureSharpen; s.featureTileMm = featureTileMm; s.featureStitchMm = featureStitchMm; s.featureMinRunMm = featureMinRunMm; s.gapExtendMm = gapExtendMm; s.coverageWidth = coverageWidth; s.threadWidthMm = threadWidthMm; s.adaptiveTiles = adaptiveTiles; s.faceBoost = faceBoost; s.faceSharpen = faceSharpen; s.faceMaxLift = faceMaxLift; s.faceMixPasses = faceMixPasses; s.faceLocalContrast = faceLocalContrast; s.faceColorWeight = faceColorWeight; s.faceTileMm = faceTileMm; s.faceStitchMm = faceStitchMm; s.faceMinRunMm = faceMinRunMm; s.faceInsetMm = faceInsetMm; s.faceTravelOwn = faceTravelOwn; s.detailEdge = detailEdge; s.ditherSegMm = ditherSegMm;
+        s.maxTravelOverSewnMm = maxTravelOverSewnMm; s.layerModel = layerModel; s.autoEnhance = autoEnhance; s.enhanceLift = enhanceLift; s.enhanceVibrance = enhanceVibrance; s.skinChroma = skinChroma; s.shadowLift = shadowLift; s.darkChroma = darkChroma; s.whiteChroma = whiteChroma; s.tealToGreen = tealToGreen; s.foliageDarken = foliageDarken; s.textureBoost = textureBoost; s.textureSharpen = textureSharpen; s.textureStd = textureStd; s.legacyVibrance = legacyVibrance; s.faceGentleEnhance = faceGentleEnhance; s.rescueColors = rescueColors; s.rescueDeltaE = rescueDeltaE; s.rescueShare = rescueShare; s.mixMm = mixMm; s.ditherNoise = ditherNoise; s.ditherCandidates = ditherCandidates; s.tileMm = tileMm; s.minRunMm = minRunMm; s.runInsetMm = runInsetMm; s.fillGaps = fillGaps; s.faceFeatures = faceFeatures; s.skinSmoothMm = skinSmoothMm; s.faceShades = faceShades; s.featureShades = featureShades; s.featureShadeDeltaE = featureShadeDeltaE; s.featureMixPasses = featureMixPasses; s.featureDensity = featureDensity; s.lipBoost = lipBoost; s.faceShine = faceShine; s.faceShadeDeltaE = faceShadeDeltaE; s.featureDark = featureDark; s.featureRed = featureRed; s.featureSharpen = featureSharpen; s.featureTileMm = featureTileMm; s.featureStitchMm = featureStitchMm; s.featureMinRunMm = featureMinRunMm; s.gapExtendMm = gapExtendMm; s.coverageWidth = coverageWidth; s.threadWidthMm = threadWidthMm; s.adaptiveTiles = adaptiveTiles; s.faceBoost = faceBoost; s.faceSharpen = faceSharpen; s.faceMaxLift = faceMaxLift; s.faceMixPasses = faceMixPasses; s.faceLocalContrast = faceLocalContrast; s.faceColorWeight = faceColorWeight; s.faceTileMm = faceTileMm; s.faceStitchMm = faceStitchMm; s.faceMinRunMm = faceMinRunMm; s.faceInsetMm = faceInsetMm; s.faceTravelOwn = faceTravelOwn; s.detailEdge = detailEdge; s.ditherSegMm = ditherSegMm;
         return s;
     }
 }

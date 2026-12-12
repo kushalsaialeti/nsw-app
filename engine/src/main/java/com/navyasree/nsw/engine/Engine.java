@@ -110,12 +110,13 @@ public final class Engine {
         if (face != null && s.faceFeatures) {
             features = Faces.features(lab, face, gw, gh, s.cellMm, s.featureDark, s.featureRed);
             if (s.featureSharpen > 0) Faces.sharpenFeatures(lab, features, gw, gh, s.cellMm, s.featureSharpen);
+            if (s.lipBoost > 1) Faces.boostLips(lab, face, features, gw, gh, s.cellMm, s.lipBoost);
             if (System.getProperty("nsw.debug") != null) {
                 int fc = 0, ff = 0; for (int i = 0; i < n; i++) { if (face[i]) fc++; if (features[i]) ff++; }
                 System.out.printf("face features: %.1f%% of face%n", 100.0 * ff / Math.max(1, fc));
             }
         }
-        if (face != null && s.skinSmoothMm > 0) Faces.smoothSkinColour(lab, face, features, gw, gh, s.cellMm, s.skinSmoothMm);
+        if (face != null && s.skinSmoothMm > 0) Faces.smoothSkinColour(lab, face, features, gw, gh, s.cellMm, s.skinSmoothMm, s.faceShine);
         Dithered.features = features;
         Fill.features = features;
                 boolean[] texture = s.textureBoost ? Faces.texture(lab, fg, face, gw, gh, s.cellMm, s.textureStd) : null;
@@ -150,6 +151,25 @@ public final class Engine {
             cen = Palette.rescue(lab, skin, cen, kFg, s.faceShades, s.faceShadeDeltaE, 0.04);
             kFg = cen.length / 3;
         }
+        int featureOnly = -1;
+        if (features != null && s.featureShades > 0 && s.colors <= 0) {
+            // lips, eye whites and the darkest eye parts are small but they carry the face;
+            // when no thread is close to them, give them threads of their own
+            cen = Palette.rescue(lab, features, cen, kFg, s.featureShades, s.featureShadeDeltaE, 0.03);
+            kFg = cen.length / 3;
+            // lips (and bindis): clearly redder than the face's skin; one thread just for them
+            double sa = 0; int sn = 0;
+            for (int i = 0; i < n; i++) if (face[i] && !features[i]) { sa += lab[i * 3 + 1]; sn++; }
+            if (sn > 0) {
+                float redA = (float) (sa / sn + 14);
+                boolean[] red = new boolean[n];
+                for (int i = 0; i < n; i++) red[i] = features[i] && lab[i * 3 + 1] > redA;
+                int before = kFg;
+                cen = Palette.rescue(lab, red, cen, kFg, 1, 6, 0.2);
+                kFg = cen.length / 3;
+                if (kFg > before) featureOnly = before;
+            }
+        }
         int kAll = kFg + (bgThread ? 1 : 0);
         float[] pal = Arrays.copyOf(cen, kAll * 3);
         if (bgThread) {
@@ -173,6 +193,7 @@ public final class Engine {
 
         if (s.layerModel == 2) {
             Dithered.texture = texture;
+            Dithered.featureOnly = featureOnly;
             Result r2 = Dithered.stitch(g, lab, fg, face, pal, kFg, bgIdx, bgThread, gw, gh, s, p);
             r2.millis = System.currentTimeMillis() - t0;
             p.update("Done", 100);
