@@ -20,6 +20,10 @@ final class Emitter {
     private boolean[] sewn;
     // cells a later, darker thread covers almost completely: travel there is always hidden
     private boolean[] coveredLater;
+    /** Face area: stricter travel rules. */
+    boolean[] face;
+    /** Cells where the current thread itself is dense (travel there blends in). */
+    boolean[] ownStrong;
 
     void setHiddenArea(boolean[] hide, int gw, int gh, double cell) {
         setHiddenArea(hide, null, gw, gh, cell);
@@ -45,6 +49,89 @@ final class Emitter {
         return d <= s.freeTravelMm || (d <= s.maxTravelMm && (hide == null ? d <= s.connectMm : hiddenPath(x0, y0, x1, y1)));
     }
 
+    int routed;
+    private int[] seen, from, queue;
+    private int stamp;
+
+    /** Can a travel stitch lie over this cell without showing? */
+    private boolean cellOk(int i) {
+        if (!hide[i]) return false;
+        boolean later = coveredLater != null && coveredLater[i];
+        if (face != null && face[i] && !later && (ownStrong == null || !ownStrong[i])) return false;
+        // over finished stitches only where they are this same thread at high density
+        return !(sewn != null && sewn[i] && !later && (ownStrong == null || !ownStrong[i]));
+    }
+
+    private boolean lineOk(double x0, double y0, double x1, double y1) {
+        double d = Math.hypot(x1 - x0, y1 - y0);
+        int n = Math.max(1, (int) Math.ceil(d / (cell * 0.75)));
+        for (int k = 1; k < n; k++) {
+            int gx = (int) ((x0 + (x1 - x0) * k / n) / cell), gy = (int) ((y0 + (y1 - y0) * k / n) / cell);
+            if (gx < 0 || gy < 0 || gx >= gw || gy >= gh || !cellOk(gy * gw + gx)) return false;
+        }
+        return true;
+    }
+
+    /** Breadth-first search for a hidden path on the grid; sews it as a few straight hops. */
+    private boolean route(double x0, double y0, double x1, double y1) {
+        int sx = (int) (x0 / cell), sy = (int) (y0 / cell), tx = (int) (x1 / cell), ty = (int) (y1 / cell);
+        if (sx < 0 || sy < 0 || tx < 0 || ty < 0 || sx >= gw || sy >= gh || tx >= gw || ty >= gh) return false;
+        int margin = (int) Math.ceil(3.0 / cell);
+        int bx0 = Math.max(0, Math.min(sx, tx) - margin), by0 = Math.max(0, Math.min(sy, ty) - margin);
+        int bx1 = Math.min(gw - 1, Math.max(sx, tx) + margin), by1 = Math.min(gh - 1, Math.max(sy, ty) + margin);
+        if (seen == null) { seen = new int[gw * gh]; from = new int[gw * gh]; queue = new int[gw * gh]; }
+        stamp++;
+        int straightCells = Math.max(Math.abs(tx - sx), Math.abs(ty - sy));
+        int maxSteps = (int) (straightCells * 2.2) + 6;
+        int start = sy * gw + sx, goal = ty * gw + tx;
+        int qh = 0, qt = 0;
+        queue[qt++] = start; seen[start] = stamp; from[start] = -1;
+        int[] depth = this.depth == null || this.depth.length != gw * gh ? (this.depth = new int[gw * gh]) : this.depth;
+        depth[start] = 0;
+        boolean found = false;
+        while (qh < qt) {
+            int c = queue[qh++];
+            if (c == goal) { found = true; break; }
+            if (depth[c] >= maxSteps) continue;
+            int cx = c % gw, cy = c / gw;
+            for (int dy = -1; dy <= 1; dy++) {
+                int yy = cy + dy; if (yy < by0 || yy > by1) continue;
+                for (int dx = -1; dx <= 1; dx++) {
+                    int xx = cx + dx; if (xx < bx0 || xx > bx1 || (dx == 0 && dy == 0)) continue;
+                    int j = yy * gw + xx;
+                    if (seen[j] == stamp) continue;
+                    if (j != goal && !cellOk(j)) continue;
+                    seen[j] = stamp; from[j] = c; depth[j] = depth[c] + 1; queue[qt++] = j;
+                }
+            }
+        }
+        if (!found) return false;
+        // path cells goal -> start
+        int len = 0;
+        for (int c = goal; c != -1; c = from[c]) len++;
+        int[] path = new int[len];
+        int k = len - 1;
+        for (int c = goal; c != -1; c = from[c]) path[k--] = c;
+        // greedy straightening: from each waypoint hop to the farthest path cell still hidden, ≤ 3 mm
+        double cx = x0, cy = y0;
+        int i = 0;
+        while (i < len - 1) {
+            int best = i + 1;
+            for (int j = len - 1; j > i + 1; j--) {
+                double px = (path[j] % gw + 0.5) * cell, py = (path[j] / gw + 0.5) * cell;
+                if (Math.hypot(px - cx, py - cy) <= 3.0 && lineOk(cx, cy, px, py)) { best = j; break; }
+            }
+            double px = best == len - 1 ? x1 : (path[best] % gw + 0.5) * cell;
+            double py = best == len - 1 ? y1 : (path[best] / gw + 0.5) * cell;
+            stitchTo(px, py);
+            cx = px; cy = py; i = best;
+        }
+        if (Math.hypot(x - x1, y - y1) > 1e-6) stitchTo(x1, y1);
+        return true;
+    }
+
+    private int[] depth;
+
     private boolean hiddenPath(double x0, double y0, double x1, double y1) {
         if (hide == null) return false;
         double d = Math.hypot(x1 - x0, y1 - y0);
@@ -55,6 +142,9 @@ final class Emitter {
             int gx = (int) (x / cell), gy = (int) (y / cell);
             if (gx < 0 || gy < 0 || gx >= gw || gy >= gh || !hide[gy * gw + gx]) return false;
             int i = gy * gw + gx;
+            // faces show every stray line: travel there only under a later, covering thread
+            if (face != null && face[i] && (coveredLater == null || !coveredLater[i])
+                    && (ownStrong == null || !ownStrong[i])) return false;
             if (sewn != null && sewn[i] && (coveredLater == null || !coveredLater[i])) {
                 overSewn += stepLen;
                 if (overSewn > s.maxTravelOverSewnMm) return false;
@@ -75,6 +165,11 @@ final class Emitter {
         if (!needJump && d <= s.connectMm && (hide == null || hiddenPath(x, y, nx, ny))) { stitchTo(nx, ny); return; }
         if (!needJump && d <= s.maxTravelMm && hiddenPath(x, y, nx, ny)) {
             travels++; stitchTo(nx, ny); return;
+        }
+        // no straight hidden line: look for a hidden detour (like a digitiser routing
+        // travel under the fill) before falling back to a jump
+        if (!needJump && hide != null && d <= s.routeMaxMm && route(x, y, nx, ny)) {
+            travels++; routed++; return;
         }
         jumps++;
         if (has && !needJump && d > s.trimMm) { tieOff(); p.add(Pattern.TRIM, x, y); trims++; }
