@@ -16,8 +16,28 @@ final class Emitter {
 
     Emitter(Pattern p, Settings s) { this.p = p; this.s = s; }
 
+    // cells this colour has already sewn: a travel run over them would sit on top and show
+    private boolean[] sewn;
+    // cells a later, darker thread covers almost completely: travel there is always hidden
+    private boolean[] coveredLater;
+
     void setHiddenArea(boolean[] hide, int gw, int gh, double cell) {
-        this.hide = hide; this.gw = gw; this.gh = gh; this.cell = cell;
+        setHiddenArea(hide, null, gw, gh, cell);
+    }
+
+    void setHiddenArea(boolean[] hide, boolean[] coveredLater, int gw, int gh, double cell) {
+        this.hide = hide; this.coveredLater = coveredLater; this.gw = gw; this.gh = gh; this.cell = cell;
+        this.sewn = new boolean[gw * gh];
+    }
+
+    private void markSewn(double x0, double y0, double x1, double y1) {
+        if (sewn == null) return;
+        double d = Math.hypot(x1 - x0, y1 - y0);
+        int n = Math.max(1, (int) Math.ceil(d / (cell * 0.75)));
+        for (int k = 0; k <= n; k++) {
+            int gx = (int) ((x0 + (x1 - x0) * k / n) / cell), gy = (int) ((y0 + (y1 - y0) * k / n) / cell);
+            if (gx >= 0 && gy >= 0 && gx < gw && gy < gh) sewn[gy * gw + gx] = true;
+        }
     }
 
     boolean canTravel(double x0, double y0, double x1, double y1) {
@@ -29,10 +49,16 @@ final class Emitter {
         if (hide == null) return false;
         double d = Math.hypot(x1 - x0, y1 - y0);
         int n = (int) Math.ceil(d / (cell * 0.75));
+        double overSewn = 0, stepLen = d / Math.max(1, n);
         for (int k = 1; k < n; k++) {
             double x = x0 + (x1 - x0) * k / n, y = y0 + (y1 - y0) * k / n;
             int gx = (int) (x / cell), gy = (int) (y / cell);
             if (gx < 0 || gy < 0 || gx >= gw || gy >= gh || !hide[gy * gw + gx]) return false;
+            int i = gy * gw + gx;
+            if (sewn != null && sewn[i] && (coveredLater == null || !coveredLater[i])) {
+                overSewn += stepLen;
+                if (overSewn > s.maxTravelOverSewnMm) return false;
+            }
         }
         return true;
     }
@@ -67,6 +93,7 @@ final class Emitter {
             double tx = x + (nx - x) * k / parts, ty = y + (ny - y) * k / parts;
             p.add(Pattern.STITCH, tx, ty);
         }
+        markSewn(x, y, nx, ny);
         lx = x; ly = y; x = nx; y = ny;
     }
 
