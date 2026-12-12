@@ -101,8 +101,8 @@ jobs:
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.${{ github.run_number }}
-          name: NSW app 1.0.${{ github.run_number }}
+          tag_name: v1.1.${{ github.run_number }}
+          name: NSW app 1.1.${{ github.run_number }}
           make_latest: true
           body: |
             NSW app (Navyasree Software) build ${{ github.run_number }} from ${{ github.sha }}.

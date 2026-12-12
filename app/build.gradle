@@ -8,8 +8,10 @@ android {
         applicationId 'com.navyasree.nsw'
         minSdk 26
         targetSdk 35
-        versionCode 1
-        versionName '1.0.0'
+        // CI run number makes every build a newer version that installs as an update
+        def run = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
+        versionCode run
+        versionName "1.1.${run}"
     }
 
     signingConfigs {
