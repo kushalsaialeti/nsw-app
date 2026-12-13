@@ -32,7 +32,7 @@ final class Fill {
     /** Planned stitch runs of one layer (one angle), ready to be checked and sewn. */
     static final class Plan {
         final List<List<Run>> regions = new ArrayList<>();
-        double ca, sa, seed; boolean top;
+        double ca, sa, seed, spacing; boolean top;
     }
 
     static void fill(Emitter em, boolean[] mask, float[] cov, int gw, int gh, double cell,
@@ -54,7 +54,7 @@ final class Fill {
         double ca = Math.cos(a), sa = Math.sin(a);
         double step = cell * 0.5;
         double minRun = top ? s.minRunMm : 0.3;
-        plan.ca = ca; plan.sa = sa; plan.seed = seed; plan.top = top;
+        plan.ca = ca; plan.sa = sa; plan.seed = seed; plan.top = top; plan.spacing = spacing;
         List<List<Run>> regions = plan.regions;
         for (int id = 0; id < comps.count; id++) {
             if (area[id] < (top ? minPx * s.topIslandFactor : minPx)) continue;
@@ -123,6 +123,7 @@ final class Fill {
         List<Run[]> chains = new ArrayList<>();
         int maxRowGap = plan.top ? 9 : 2;
         for (List<Run> runs : plan.regions) buildChains(runs, maxRowGap, s.connectMm, chains);
+        em.setRows(plan.ca, plan.sa, plan.spacing);
         sewChains(em, chains, plan.ca, plan.sa, s, plan.seed);
     }
 
@@ -218,15 +219,24 @@ final class Fill {
         double px = em.hasPos() ? em.x() : ex[0], py = em.hasPos() ? em.y() : ey[0];
         int[] cand = new int[12];
         for (int k = 0; k < n; k++) {
-            // prefer the nearest chain we can reach without a trim (short hop or hidden travel)
+            // prefer the nearest chain we can reach without a trim (short hop or hidden travel).
+            // Chains are sewn top row first where possible: rows sewn in the other direction
+            // lap over their neighbours the other way, and where two such chains meet the
+            // seam shows as a long line across the fill. Reverse only when it saves a jump.
             int cn = idx.kNearest(px, py, cand, s.maxTravelMm);
             int e = -1;
-            for (int q = 0; q < cn && e < 0; q++)
-                if (!em.hasPos() || em.canTravel(px, py, ex[cand[q]], ey[cand[q]])) e = cand[q];
-            // no straight hidden move: try hidden detours to the few nearest chains
-            for (int q = 0; q < Math.min(cn, 4) && e < 0; q++)
-                if (em.canReach(px, py, ex[cand[q]], ey[cand[q]])) e = cand[q];
-            if (e < 0) e = cn > 0 ? cand[0] : idx.nearest(px, py);
+            for (int pass = 0; pass < 2 && e < 0; pass++) {
+                for (int q = 0; q < cn && e < 0; q++)
+                    if ((cand[q] & 1) == pass && (!em.hasPos() || em.canTravel(px, py, ex[cand[q]], ey[cand[q]]))) e = cand[q];
+                // no straight hidden move: try hidden detours to the few nearest chains
+                for (int q = 0, tried = 0; q < cn && tried < 4 && e < 0; q++)
+                    if ((cand[q] & 1) == pass) { tried++; if (em.canReach(px, py, ex[cand[q]], ey[cand[q]])) e = cand[q]; }
+            }
+            if (e < 0) {
+                // a jump either way: start the nearest chain at its top
+                for (int q = 0; q < cn && e < 0; q++) if ((cand[q] & 1) == 0) e = cand[q];
+                if (e < 0) e = cn > 0 ? cand[0] : idx.nearest(px, py);
+            }
             int ci = e / 2;
             boolean reverse = (e & 1) == 1;
             done[ci] = true;

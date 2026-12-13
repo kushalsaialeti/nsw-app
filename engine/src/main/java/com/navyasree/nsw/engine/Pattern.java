@@ -35,6 +35,12 @@ public final class Pattern {
         cmd[size] = c; xs[size] = (float) x; ys[size] = (float) y; size++;
     }
 
+    /** Nudges the last needle position (a fraction of a millimetre, to line a stitch up). */
+    void moveLast(double x, double y) {
+        if (size == 0) return;
+        xs[size - 1] = (float) x; ys[size - 1] = (float) y;
+    }
+
     public double lastX() { return size == 0 ? 0 : xs[size - 1]; }
     public double lastY() { return size == 0 ? 0 : ys[size - 1]; }
 

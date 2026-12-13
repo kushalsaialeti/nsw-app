@@ -66,6 +66,7 @@ Scored with `tools/score.py`: colour error ΔE between the thread preview and th
 | v1.7 texture pass (jasmine, brocade), kurta and leaves matched to Wilcom | face 4.9 ² | 0.88 / 0.87 ² | 23 (auto) | 351k | 703 |
 | v1.8 eyes/brows/lips found and stitched finest, smoother skin with own skin shades, gaps closed (bare fabric 1.3% → 0.6%) | 6.2 / 5.1 ² | 0.90 / 0.86 ² | 30 (auto) | 431k | 1009 |
 | v1.9 own threads for lips, eyes and bindis; lips stay red, teeth white, eyes outlined | 6.1 / 5.1 ² | 0.90 / 0.85 ² | 34 (auto) | 442k | 1179 |
+| v1.10 faces no longer lose patches to the backdrop clean-up (light skin, stubble, ears and hair line are protected); no long stray lines across the background fill | – | – | – | – | +10% ³ |
 
 `tools/compare_with_reference.py` aligns the Wilcom worksheet image region by region and compares faces,
 garlands, jacket, kurta and sari. It showed that the Wilcom design was made from a different version of the
@@ -80,6 +81,9 @@ v1.4 is better on faces: colour error 4.9 vs 5.3, detail 0.845 vs 0.827.
 whiter garlands), so colour is judged against Wilcom region by region instead: sari chroma 50 (Wilcom 51),
 teal L 41 / chroma 14 (Wilcom 44 / 18), garland yellowness b 8.5 (Wilcom 6). Face stripe texture
 noise 9.1 (v1.4: 9.9).
+³ v1.10 was checked on a test portrait, not the wedding photo: on a light head beside a grey backdrop the old clean-up
+removed 17% of the head (white blotches in hair, beard and ears), v1.10 removes none of it and still removes a real wall patch.
+Sewing fill chains top row first (to hide the seam lines) costs about 10% more trims and slightly fewer jumps.
 
 ## Repo layout
 
