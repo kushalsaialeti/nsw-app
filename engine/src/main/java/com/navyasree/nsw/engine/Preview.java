@@ -51,6 +51,10 @@ public final class Preview {
         int minY = (int) Math.max(0, Math.floor(Math.min(y0, y1) - hw - 1));
         int maxY = (int) Math.min(height - 1, Math.ceil(Math.max(y0, y1) + hw + 1));
         int cr = (col >> 16) & 255, cg = (col >> 8) & 255, cb = col & 255;
+        // strands only a pixel or two wide: shading across them (bright middle, dark edges)
+        // beats against the pixel grid and paints false stripes (moire) over whole areas,
+        // strongest where rows run level or upright. Draw such strands flat.
+        double relief = Math.max(0, Math.min(1, (hw - 1.2) / 1.5));
         // light comes from the upper left: strands facing it are a bit brighter
         double len = Math.sqrt(len2);
         double facing = 0.92 + 0.08 * Math.abs((dx - dy) / (len * 1.4142));
@@ -68,9 +72,11 @@ public final class Preview {
                 double across = Math.min(1, d / hw);
                 double along = Math.min(t, 1 - t) * len;
                 // calibrated so that a solid fill averages to the thread's own colour
-                double shade = 1.10 * facing * (1.12 - 0.42 * across * across) * (along < hw ? 0.85 + 0.15 * along / hw : 1);
-                int r = clamp(cr * shade + 12 * (1 - across) - 4), g = clamp(cg * shade + 12 * (1 - across) - 4),
-                        b = clamp(cb * shade + 12 * (1 - across) - 4);
+                double full = 1.10 * (1.12 - 0.42 * across * across) * (along < hw ? 0.85 + 0.15 * along / hw : 1);
+                // flat strands: facing (0.92..1) is centred on 1 so light threads keep their own colour
+                double shade = relief * facing * full + (1 - relief) * (facing + 0.04);
+                double hi = relief * (12 * (1 - across) - 4);
+                int r = clamp(cr * shade + hi), g = clamp(cg * shade + hi), b = clamp(cb * shade + hi);
                 int i = yy * width + xx;
                 int o = rgb[i];
                 int or = (o >> 16) & 255, og = (o >> 8) & 255, ob = o & 255;

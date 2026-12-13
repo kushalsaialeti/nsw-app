@@ -125,6 +125,7 @@ final class Dithered {
             Layer L = layer(c, lbl, face, cumA, total, covExp, gw, gh, mixR, s);
             if (L == null) continue;
             plans[oi] = Fill.plan(L.dom, L.d, gw, gh, cell, ANGLES[oi % ANGLES.length], s.rowSpacingMm, s, oi * 0.37, layerMinPx);
+            commit(L, plans[oi], cumA, gw, gh, cell, mixR, s);
             if (covered != null) Fill.markCoverage(plans[oi], covered, gw, gh, cell, s.threadWidthMm * s.coverageWidth);
         }
         // ---- gaps: first lengthen runs into neighbouring uncovered cells (no new runs) ----
@@ -157,6 +158,7 @@ final class Dithered {
             p.update("Stitching colour " + (oi + 1) + " of " + kAll, 60 + 35 * oi / kAll);
             Layer L = layer(c, lbl, face, cum, total, covExp, gw, gh, mixR, s);
             if (L == null) continue;
+            commit(L, plans[oi], cum, gw, gh, cell, mixR, s);
             em.setHiddenArea(Fill.dilate(L.hide, gw, gh, s.travelDilate), L.later, gw, gh, cell);
             em.ownStrong = L.own;
             int rgb = ColorLab.toRgb(pal[c * 3], pal[c * 3 + 1], pal[c * 3 + 2]);
@@ -193,7 +195,7 @@ final class Dithered {
         return r;
     }
 
-    static final class Layer { float[] d; boolean[] dom, hide, later, own; }
+    static final class Layer { float[] f, d; boolean[] dom, hide, later, own; }
 
     /** Density and travel maps of one thread layer; advances cum (shares of lighter threads). */
     static Layer layer(int c, byte[] lbl, boolean[] face, float[] cum, float[] total, double covExp,
@@ -213,10 +215,11 @@ final class Dithered {
         }
         f = fb2;
         Layer L = new Layer();
+        L.f = f;
         L.d = new float[n]; L.dom = new boolean[n]; L.hide = new boolean[n]; L.later = new boolean[n]; L.own = new boolean[n];
         for (int i = 0; i < n; i++) {
-            cum[i] += f[i];
-            float want = cum[i] > 1e-4f ? Math.min(1f, f[i] / cum[i]) : 0f;
+            float cm = cum[i] + f[i];       // cum holds what the lighter threads really cover
+            float want = cm > 1e-4f ? Math.min(1f, f[i] / cm) : 0f;
             // thread is wider than the row spacing, so a share p of the rows covers more
             // than p of the area: invert coverage = 1 - (1 - p)^(width / spacing)
             L.d[i] = want >= 1f ? 1f : (float) (1 - Math.pow(1 - want, covExp));
@@ -225,11 +228,33 @@ final class Dithered {
             if (features != null && features[i] && s.featureMixPasses < 2) L.d[i] *= (float) s.featureDensity;
             L.dom[i] = L.d[i] > 0.06f;
             // hidden travel: own area, or where later (darker) threads will cover most of it
-            L.later[i] = (total[i] - cum[i]) > (float) s.hiddenUnderLater;
+            L.later[i] = (total[i] - cm) > (float) s.hiddenUnderLater;
             L.hide[i] = L.d[i] > (float) s.travelCoverage || L.later[i];
             L.own[i] = L.d[i] >= (float) s.faceTravelOwn;
         }
         return L;
+    }
+
+    /**
+     * Adds the share this layer really covers to cum. Runs too short to sew (tiny mosaic tiles
+     * on faces) and areas below the minimum density are dropped by the planner; if their share
+     * were still counted, the darker threads on top would be sewn thinner than needed and bare
+     * fabric would show through in rows (pale stripes across foreheads and cheeks).
+     */
+    static void commit(Layer L, Fill.Plan plan, float[] cum, int gw, int gh, double cell, int mixR, Settings s) {
+        int n = gw * gh;
+        boolean[] rows = new boolean[n];
+        if (plan != null) Fill.markCoverage(plan, rows, gw, gh, cell, s.rowSpacingMm * 0.5);
+        float[] r = new float[n];
+        for (int i = 0; i < n; i++) r[i] = rows[i] ? 1f : 0f;
+        r = Filters.boxBlur(Filters.boxBlur(r, gw, gh, mixR), gw, gh, mixR);
+        for (int i = 0; i < n; i++) {
+            float f = L.f[i];
+            if (f <= 0f) continue;
+            float d = L.d[i];
+            float k = d > 1e-3f ? Math.min(1f, r[i] / d) : 0f;
+            cum[i] += f * k;
+        }
     }
 
     /** Average the photo over tile x tile cells, dither those, and paint the result back. */

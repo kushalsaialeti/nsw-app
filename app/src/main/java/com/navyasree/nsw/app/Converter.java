@@ -50,11 +50,18 @@ final class Converter {
         int w = photo.getWidth(), h = photo.getHeight();
         int[] px = new int[w * h];
         photo.getPixels(px, 0, w, 0, 0, w, h);
-        for (int i = 0; i < px.length; i++) px[i] &= 0xFFFFFF;
-        RgbImage img = new RgbImage(w, h, px);
+        if (!photo.hasAlpha()) for (int i = 0; i < px.length; i++) px[i] |= 0xFF000000;
+        // a cut-out picture (transparent background) brings its own exact mask
+        RgbImage img = RgbImage.fromArgb(w, h, px);
+        px = null;
 
         Settings run = s.copy();
-        if (s.removeBackground) {
+        if (img.exactMask) {
+            if (s.removeBackground) {
+                o.maskUsed = true;
+                o.note = "The picture's transparent background was used as the cut-out.";
+            } else img.mask = null;     // stitch the whole picture, transparent parts as white
+        } else if (s.removeBackground) {
             progress.update("Finding the people in the photo", 1);
             byte[] mask = null;
             try {
@@ -69,6 +76,16 @@ final class Converter {
                 img.mask = mask;
                 o.maskUsed = true;
             }
+        }
+
+        // a small picture stretched over a big design comes out soft: say so
+        double pxPerMm = w / run.widthMm;
+        if (pxPerMm < 2.0) {
+            String tip = String.format(java.util.Locale.ENGLISH,
+                    "The picture is small (%d x %d px) for a %.0f mm design, so details will be soft. "
+                            + "For sharp faces use the original photo (at least %d px wide) or a smaller width.",
+                    w, h, run.widthMm, (int) Math.ceil(run.widthMm * 3));
+            o.note = o.note == null ? tip : o.note + " " + tip;
         }
 
         Engine.Result r = Engine.convert(img, run, progress);

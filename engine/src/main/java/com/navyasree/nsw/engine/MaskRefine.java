@@ -114,7 +114,18 @@ public final class MaskRefine {
 
     /** Refines mask (0..255) in place on the grid, using lightness L (0..100) and chroma as guide. */
     public static boolean[] refine(byte[] mask, float[] lab, int w, int h, double cellMm) {
+        return refine(mask, lab, w, h, cellMm, false);
+    }
+
+    /** @param exact the mask is the picture's own transparency: keep its edges, only tidy it */
+    public static boolean[] refine(byte[] mask, float[] lab, int w, int h, double cellMm, boolean exact) {
         int n = w * h;
+        if (exact) {
+            boolean[] fg = new boolean[n];
+            for (int i = 0; i < n; i++) fg[i] = (mask[i] & 255) >= 128;
+            tidy(fg, w, h, cellMm);
+            return fg;
+        }
         float[] p = new float[n], I = new float[n];
         for (int i = 0; i < n; i++) {
             p[i] = (mask[i] & 255) / 255f;
@@ -129,7 +140,13 @@ public final class MaskRefine {
         boolean[] fg = new boolean[n];
         for (int i = 0; i < n; i++) fg[i] = q[i] >= 0.5f;
         colourCheck(fg, p, lab, w, h, cellMm);
-        // keep only sizeable person blobs, fill small holes
+        tidy(fg, w, h, cellMm);
+        return fg;
+    }
+
+    /** Keep only sizeable person blobs, fill small holes. */
+    static void tidy(boolean[] fg, int w, int h, double cellMm) {
+        int n = w * h;
         int minBlob = (int) (n * 0.01);
         Regions.Components c = Regions.label(fg, w, h);
         for (int i = 0; i < n; i++) if (fg[i] && c.area[c.label[i]] < minBlob) fg[i] = false;
@@ -138,6 +155,5 @@ public final class MaskRefine {
         Regions.Components cb = Regions.label(bg, w, h);
         int maxHole = (int) Math.round(25.0 / (cellMm * cellMm));  // holes < 25 mm² are filled
         for (int i = 0; i < n; i++) if (bg[i] && cb.area[cb.label[i]] < maxHole) fg[i] = true;
-        return fg;
     }
 }

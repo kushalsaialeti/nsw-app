@@ -35,8 +35,10 @@ final class Emitter {
      *  exactly on a row line instead, where the row sewn later covers it. */
     private void travelTo(double nx, double ny) {
         double dx = nx - x, dy = ny - y, d = Math.hypot(dx, dy);
-        if (rowSpacing > 0 && d > 0.8 && Math.abs(dx * rowCa + dy * rowSa) > d * Math.cos(Math.toRadians(14))) {
-            double v0 = -x * rowSa + y * rowCa, v1 = -nx * rowSa + ny * rowCa;
+        double v0 = -x * rowSa + y * rowCa, v1 = -nx * rowSa + ny * rowCa;
+        // only a run that really stays within one row's groove (it may cross at most one row
+        // line; a run at a slant crosses the rows and is covered anyway)
+        if (rowSpacing > 0 && d > 0.8 && Math.abs(v1 - v0) <= rowSpacing) {
             double vs = Math.round((v0 + v1) / 2 / rowSpacing) * rowSpacing;
             double ax = x + (vs - v0) * -rowSa, ay = y + (vs - v0) * rowCa;
             double bx = nx + (vs - v1) * -rowSa, by = ny + (vs - v1) * rowCa;

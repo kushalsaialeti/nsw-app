@@ -27,7 +27,9 @@ public final class Main {
         outDir.mkdirs();
         RgbImage img = load(photo);
         Settings s = new Settings();
-        if (a.length > 2 && !a[2].equals("-")) {
+        if (img.exactMask) {
+            System.out.println("transparent background: using it as the cut-out");
+        } else if (a.length > 2 && !a[2].equals("-")) {
             RgbImage m = load(new File(a[2]));
             img.mask = new byte[img.width * img.height];
             for (int i = 0; i < img.mask.length; i++) img.mask[i] = (byte) ((m.rgb[i] >> 8) & 255);
@@ -126,8 +128,8 @@ public final class Main {
         BufferedImage bi = ImageIO.read(f);
         int w = bi.getWidth(), h = bi.getHeight();
         int[] px = bi.getRGB(0, 0, w, h, null, 0, w);
-        for (int i = 0; i < px.length; i++) px[i] &= 0xFFFFFF;
-        return new RgbImage(w, h, px);
+        if (!bi.getColorModel().hasAlpha()) for (int i = 0; i < px.length; i++) px[i] |= 0xFF000000;
+        return RgbImage.fromArgb(w, h, px);
     }
 
     static void save(Preview pv, File f) throws IOException {

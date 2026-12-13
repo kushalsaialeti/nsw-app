@@ -82,7 +82,7 @@ public final class Engine {
         boolean[] fg;
         if (useMask) {
             p.update("Cutting out the people", 15);
-            fg = MaskRefine.refine(g.mask, labRaw, gw, gh, s.cellMm);
+            fg = MaskRefine.refine(g.mask, labRaw, gw, gh, s.cellMm, src.exactMask);
         } else {
             fg = new boolean[n];
             Arrays.fill(fg, true);
@@ -181,7 +181,8 @@ public final class Engine {
                 if (bn > 0) {
                     bl /= bn; ba /= bn; bb /= bn;
                     double c = Math.hypot(ba, bb), keep = c > 1e-6 ? Math.min(6.0, c * 0.5) / c : 0;
-                    pal[kFg * 3] = (float) Math.max(88, Math.min(94, bl + 10));
+                    // a white studio backdrop or cut-out stays white (up to L 97), others a soft light tone
+                    pal[kFg * 3] = (float) Math.max(88, Math.min(bl >= 96 ? 97 : 94, bl + 10));
                     pal[kFg * 3 + 1] = (float) (ba * keep);
                     pal[kFg * 3 + 2] = (float) (bb * keep);
                     s = s.copy();
@@ -319,7 +320,7 @@ public final class Engine {
         RgbImage g = img.resize(w, h);
         float[] lab = new float[w * h * 3];
         for (int i = 0; i < w * h; i++) ColorLab.toLab(g.rgb[i], lab, i * 3);
-        boolean[] fg = MaskRefine.refine(g.mask, lab, w, h, cell);
+        boolean[] fg = MaskRefine.refine(g.mask, lab, w, h, cell, img.exactMask);
         int x0 = w, y0 = h, x1 = -1, y1 = -1;
         for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++)

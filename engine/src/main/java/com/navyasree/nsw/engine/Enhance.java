@@ -38,10 +38,6 @@ final class Enhance {
             if (skin) {
                 // thread makes skin look more orange than the photo: tone it toward a soft peach
                 boost = s.skinChroma;
-            } else if (l > 70 && c < 25) {
-                // whites (jasmine, garlands, shirts): keep them white, a camera's warm cast
-                // turns into cream thread otherwise
-                boost = s.whiteChroma;
             } else if (l < 25) {
                 // near-black (hair, beard): neutral, so it reads as black hair, not brown mud
                 boost = s.darkChroma;
@@ -49,9 +45,17 @@ final class Enhance {
                 // vivid for pinks, reds, purples and teals; yellows and olive greens keep their
                 // own colour (boosting them turns leaves and gold into mustard)
                 double warmYellow = Math.max(0, Math.min(1, (b - 8) / 15.0));
-                boost = s.legacyVibrance
+                double vivid = s.legacyVibrance
                         ? 1 + s.enhanceVibrance * Math.max(0, 1 - c / 70.0)
                         : 1 + s.enhanceVibrance * Math.max(0, 1 - c / 90.0) * (1 - warmYellow);
+                // whites (jasmine, garlands, shirts): a camera's warm cast turns into cream thread,
+                // so near-neutral light tones lose their tint; pale colours (a light blue shirt)
+                // keep theirs. Faded in over lightness and chroma: a hard cut between "white" and
+                // "vivid" turns one pale shirt into grey patches next to bright blue folds.
+                double lw = clamp01((l - 62) / 16.0), cw = clamp01((26 - c) / 14.0);
+                double white = 1 - (1 - s.whiteChroma) * clamp01((18 - c) / 10.0);
+                double w = lw * cw;
+                boost = w * white + (1 - w) * vivid;
             }
             a *= boost; b *= boost;
             if (!skin && s.tealToGreen > 0 && c > 4) {
@@ -90,6 +94,8 @@ final class Enhance {
         f.foliageDarken = 0;
         return f;
     }
+
+    private static double clamp01(double v) { return v < 0 ? 0 : (v > 1 ? 1 : v); }
 
     private static int pct(int[] h, int cnt, double q) {
         long target = (long) (cnt * q), acc = 0;

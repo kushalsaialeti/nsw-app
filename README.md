@@ -39,7 +39,7 @@ Works on Android 8.0 and newer. Tested setup: 6 GB RAM phones; the app needs abo
 
 | Step | What happens |
 |---|---|
-| Cut-out | ML Kit's bundled selfie segmenter finds the people; a guided filter snaps the mask to hair and shoulder edges, and leftover backdrop patches near the edge are removed by colour |
+| Cut-out | a picture with a transparent background (cut-out PNG/WebP) is used as it is; otherwise ML Kit's bundled selfie segmenter finds the people; a guided filter snaps the mask to hair and shoulder edges, and leftover backdrop patches near the edge are removed by colour |
 | Framing | the design is cropped to the people, like studio photo stitch |
 | Enhance | shadows deepened, midtones lifted, clothes made more vivid, skin toned toward soft peach (thread makes skin look more orange than a photo) |
 | Colours | k-means in CIELAB; the engine tries 4, 6, 8… threads and stops when the photo is reproduced within ΔE 5 (faces weighted 3×), capped at 24; the background thread is taken from the photo's own backdrop |
@@ -67,6 +67,7 @@ Scored with `tools/score.py`: colour error ΔE between the thread preview and th
 | v1.8 eyes/brows/lips found and stitched finest, smoother skin with own skin shades, gaps closed (bare fabric 1.3% → 0.6%) | 6.2 / 5.1 ² | 0.90 / 0.86 ² | 30 (auto) | 431k | 1009 |
 | v1.9 own threads for lips, eyes and bindis; lips stay red, teeth white, eyes outlined | 6.1 / 5.1 ² | 0.90 / 0.85 ² | 34 (auto) | 442k | 1179 |
 | v1.10 faces no longer lose patches to the backdrop clean-up (light skin, stubble, ears and hair line are protected); no long stray lines across the background fill | – | – | – | – | +10% ³ |
+| v1.11 cut-out PNGs use their own transparency (no dark blobs, white backdrop stays white), small photos enlarged smoothly, no pale stripes on faces, pale shirts keep their colour, cleaner worksheet preview | – | – | – | – | – |
 
 `tools/compare_with_reference.py` aligns the Wilcom worksheet image region by region and compares faces,
 garlands, jacket, kurta and sari. It showed that the Wilcom design was made from a different version of the
