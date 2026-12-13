@@ -25,6 +25,31 @@ final class Emitter {
     /** Cells where the current thread itself is dense (travel there blends in). */
     boolean[] ownStrong;
 
+    // fill rows of the layer being sewn: direction and spacing (row k lies at v = k * spacing)
+    private double rowCa = 1, rowSa = 0, rowSpacing = 0;
+
+    void setRows(double ca, double sa, double spacing) { rowCa = ca; rowSa = sa; rowSpacing = spacing; }
+
+    /** A travel stitch that runs along the fill rows would lie in the groove between two
+     *  rows and show as a long line once the fill is sewn over it. Put such a stitch
+     *  exactly on a row line instead, where the row sewn later covers it. */
+    private void travelTo(double nx, double ny) {
+        double dx = nx - x, dy = ny - y, d = Math.hypot(dx, dy);
+        if (rowSpacing > 0 && d > 0.8 && Math.abs(dx * rowCa + dy * rowSa) > d * Math.cos(Math.toRadians(14))) {
+            double v0 = -x * rowSa + y * rowCa, v1 = -nx * rowSa + ny * rowCa;
+            double vs = Math.round((v0 + v1) / 2 / rowSpacing) * rowSpacing;
+            double ax = x + (vs - v0) * -rowSa, ay = y + (vs - v0) * rowCa;
+            double bx = nx + (vs - v1) * -rowSa, by = ny + (vs - v1) * rowCa;
+            if (Math.hypot(ax - x, ay - y) >= s.minStitchMm) stitchTo(ax, ay); else { x = ax; y = ay; p.moveLast(ax, ay); }
+            stitchTo(bx, by);
+            if (Math.hypot(nx - x, ny - y) >= 1e-6) {
+                if (Math.hypot(nx - x, ny - y) >= s.minStitchMm) stitchTo(nx, ny); else { x = nx; y = ny; p.moveLast(nx, ny); }
+            }
+            return;
+        }
+        stitchTo(nx, ny);
+    }
+
     void setHiddenArea(boolean[] hide, int gw, int gh, double cell) {
         setHiddenArea(hide, null, gw, gh, cell);
     }
@@ -131,10 +156,10 @@ final class Emitter {
             }
             double px = best == len - 1 ? x1 : (path[best] % gw + 0.5) * cell;
             double py = best == len - 1 ? y1 : (path[best] / gw + 0.5) * cell;
-            stitchTo(px, py);
+            travelTo(px, py);
             cx = px; cy = py; i = best;
         }
-        if (Math.hypot(x - x1, y - y1) > 1e-6) stitchTo(x1, y1);
+        if (Math.hypot(x - x1, y - y1) > 1e-6) travelTo(x1, y1);
         return true;
     }
 
@@ -170,9 +195,9 @@ final class Emitter {
         if (!needJump && d < 1e-3) return;
         // tiny hops (next row) are always sewn; longer ones only if they stay hidden
         if (!needJump && d <= s.freeTravelMm) { stitchTo(nx, ny); return; }
-        if (!needJump && d <= s.connectMm && (hide == null || hiddenPath(x, y, nx, ny))) { stitchTo(nx, ny); return; }
+        if (!needJump && d <= s.connectMm && (hide == null || hiddenPath(x, y, nx, ny))) { travelTo(nx, ny); return; }
         if (!needJump && d <= s.maxTravelMm && hiddenPath(x, y, nx, ny)) {
-            travels++; stitchTo(nx, ny); return;
+            travels++; travelTo(nx, ny); return;
         }
         // no straight hidden line: look for a hidden detour (like a digitiser routing
         // travel under the fill) before falling back to a jump

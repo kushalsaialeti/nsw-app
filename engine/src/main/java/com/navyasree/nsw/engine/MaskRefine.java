@@ -41,29 +41,75 @@ public final class MaskRefine {
         if (coreN < 500 || bgN < 500) return;
         float[] cf = Palette.kmeans(lab, core, null, 12, 3);
         float[] cb = Palette.kmeans(lab, sureBg, null, 6, 5);
+        // heads: skin blobs (a face, at least ~12x12 mm) and everything within ~8 mm of them.
+        // Light skin and hair/skin mixes (stubble, ears, the hair line) can sit very close to
+        // a light grey or beige backdrop, so there skin is never removed and the rest only
+        // when it matches the backdrop almost exactly.
+        boolean[] head = heads(fg, lab, w, h, cellMm);
+        boolean[] gone = new boolean[n];
         int changed = 0;
         for (int i = 0; i < n; i++) {
             if (!fg[i] || core[i] || !nearBg[i]) continue;
+            boolean inHead = head[i];
+            if (inHead && Palette.isSkin(lab[i * 3], lab[i * 3 + 1], lab[i * 3 + 2])) continue;
             double df = Double.MAX_VALUE, db = Double.MAX_VALUE;
             for (int c = 0; c < cf.length / 3; c++) df = Math.min(df, Palette.dist(lab, i, cf, c));
             for (int c = 0; c < cb.length / 3; c++) db = Math.min(db, Palette.dist(lab, i, cb, c));
             // squared distances: background must be clearly closer (ratio 0.5 in ΔE) and close in absolute terms
-            if (db < 0.25 * df && db < 100) { fg[i] = false; changed++; }
+            // (around faces much stricter: ratio ~0.3 and within ΔE 6)
+            if (inHead ? db < 0.1 * df && db < 36 : db < 0.25 * df && db < 100) { gone[i] = true; changed++; }
         }
         if (changed == 0) return;
-        // tidy: a couple of majority passes on the changed band
+        // a real backdrop patch is a solid area joined to the backdrop; scattered specks are
+        // people (hair strands, stubble, shirt highlights) and stay. Opening by ~1 mm removes
+        // specks and thin strands, then only sizeable pieces touching the background count.
+        int ro = Math.max(1, (int) Math.round(1.0 / cellMm));
+        boolean[] solid = Fill.dilate(Faces.erode(gone, w, h, ro), w, h, ro);
+        for (int i = 0; i < n; i++) solid[i] &= gone[i];
+        Regions.Components gc = Regions.label(solid, w, h);
+        boolean[] touches = new boolean[gc.count];
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++) {
+                int i = y * w + x;
+                if (!solid[i]) continue;
+                for (int d = 0; d < 4 && !touches[gc.label[i]]; d++) {
+                    int xx = x + (d == 0 ? 1 : d == 1 ? -1 : 0), yy = y + (d == 2 ? 1 : d == 3 ? -1 : 0);
+                    if (xx < 0 || yy < 0 || xx >= w || yy >= h || !fg[yy * w + xx]) touches[gc.label[i]] = true;
+                }
+            }
+        int minArea = (int) Math.ceil(6.0 / (cellMm * cellMm));      // 6 mm²
+        for (int i = 0; i < n; i++)
+            if (solid[i] && touches[gc.label[i]] && gc.area[gc.label[i]] >= minArea) fg[i] = false;
+        // tidy: a couple of majority passes on the changed band, never inside heads
         for (int pass = 0; pass < 2; pass++) {
             boolean[] o = fg.clone();
             for (int y = 1; y < h - 1; y++)
                 for (int x = 1; x < w - 1; x++) {
                     int i = y * w + x;
-                    if (!nearBg[i] || core[i]) continue;
+                    if (!nearBg[i] || core[i] || (head[i] && fg[i])) continue;
                     int c = 0;
                     for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) if (fg[i + dy * w + dx]) c++;
                     o[i] = c >= 5;
                 }
             System.arraycopy(o, 0, fg, 0, n);
         }
+    }
+
+    /** Face-sized skin blobs inside the person mask, grown by ~8 mm (ears, beard, hair line). */
+    static boolean[] heads(boolean[] fg, float[] lab, int w, int h, double cellMm) {
+        int n = w * h;
+        boolean[] skin = new boolean[n];
+        for (int i = 0; i < n; i++) skin[i] = fg[i] && Palette.isSkin(lab[i * 3], lab[i * 3 + 1], lab[i * 3 + 2]);
+        // close small gaps (eyes, glasses, stubble) so a face is one blob
+        int rc = Math.max(1, (int) Math.round(2.0 / cellMm));
+        skin = Faces.erode(Fill.dilate(skin, w, h, rc), w, h, rc);
+        Regions.Components c = Regions.label(skin, w, h);
+        int minArea = (int) (144 / (cellMm * cellMm));
+        boolean[] big = new boolean[n];
+        boolean any = false;
+        for (int i = 0; i < n; i++) if (skin[i] && c.area[c.label[i]] >= minArea) { big[i] = true; any = true; }
+        if (!any) return big;
+        return Fill.dilate(big, w, h, Math.max(1, (int) Math.round(8.0 / cellMm)));
     }
 
     /** Refines mask (0..255) in place on the grid, using lightness L (0..100) and chroma as guide. */
