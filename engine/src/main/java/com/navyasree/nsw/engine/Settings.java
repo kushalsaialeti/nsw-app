@@ -99,6 +99,13 @@ public class Settings {
     public int travelDilate = 1;
     /** Islands smaller than this are merged into their neighbours, mm². */
     public double minRegionMm2 = 3.5;
+    /** Groups of one thread smaller than this, with no other piece of that thread within
+     *  half the trim distance, are folded into the threads around them, mm² (0 = off). */
+    public double isolatedMm2 = 8.0;
+    /** Such groups up to this size are also folded in when a bordering thread is within
+     *  isolatedSimilarDE of theirs (the swap does not show), mm². */
+    public double isolatedSimilarMm2 = 100.0;
+    public double isolatedSimilarDE = 8.0;
     /** Blended (top) islands must be this many times bigger than minRegionMm2. */
     public int topIslandFactor = 6;
     /** Majority-smoothing passes on the colour map. */
@@ -153,7 +160,7 @@ public class Settings {
         s.cropToSubject = cropToSubject; s.cropMarginFraction = cropMarginFraction;
         s.cellMm = cellMm; s.rowSpacingMm = rowSpacingMm; s.topRowSpacingMm = topRowSpacingMm;
         s.stitchMm = stitchMm; s.minStitchMm = minStitchMm; s.connectMm = connectMm;
-        s.trimMm = trimMm; s.freeTravelMm = freeTravelMm; s.routeMaxMm = routeMaxMm; s.routeMarginMm = routeMarginMm; s.hiddenUnderLater = hiddenUnderLater; s.maxTravelMm = maxTravelMm; s.travelCoverage = travelCoverage; s.travelDilate = travelDilate; s.minRegionMm2 = minRegionMm2; s.blend = blend; s.topIslandFactor = topIslandFactor; s.smoothPasses = smoothPasses;
+        s.trimMm = trimMm; s.freeTravelMm = freeTravelMm; s.routeMaxMm = routeMaxMm; s.routeMarginMm = routeMarginMm; s.hiddenUnderLater = hiddenUnderLater; s.maxTravelMm = maxTravelMm; s.travelCoverage = travelCoverage; s.travelDilate = travelDilate; s.minRegionMm2 = minRegionMm2; s.blend = blend; s.topIslandFactor = topIslandFactor; s.isolatedMm2 = isolatedMm2; s.isolatedSimilarMm2 = isolatedSimilarMm2; s.isolatedSimilarDE = isolatedSimilarDE; s.smoothPasses = smoothPasses;
         s.saturation = saturation; s.contrast = contrast; s.sharpen = sharpen;
         s.tieStitches = tieStitches;
         s.autoMinColors = autoMinColors; s.autoMaxColors = autoMaxColors; s.autoTargetDeltaE = autoTargetDeltaE;

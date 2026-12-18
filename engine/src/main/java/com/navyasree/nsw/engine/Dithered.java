@@ -89,6 +89,16 @@ final class Dithered {
             }
         }
         for (int i = 0; i < n; i++) if (!fg[i]) lbl[i] = (byte) (bgThread ? bgIdx : -1);
+        if (s.isolatedMm2 > 0) {
+            // far-off scraps of a thread each cost a trim on the machine: fold them into the
+            // threads around them (pieces within half the trim distance count as one group)
+            int reach = (int) Math.round(s.trimMm / 2 / s.cellMm);
+            int minIso = (int) Math.ceil(s.isolatedMm2 / (s.cellMm * s.cellMm));
+            int simIso = (int) Math.ceil(s.isolatedSimilarMm2 / (s.cellMm * s.cellMm));
+            int merged = Regions.mergeIsolated(lbl, features, lab, pal, kAll, bgIdx, gw, gh, reach, minIso,
+                    simIso, s.isolatedSimilarDE);
+            if (System.getProperty("nsw.debug") != null) System.out.printf("isolated scraps merged: %d%n", merged);
+        }
 
         // light -> dark, background first
         Integer[] order = new Integer[kAll];
@@ -186,7 +196,7 @@ final class Dithered {
         em.finish();
         pat.name = "design";
         Engine.Result r = new Engine.Result();
-        r.pattern = Pattern.centred(pat);
+        r.pattern = Pattern.centred(pat, s.minStitchMm);
         r.gridW = gw; r.gridH = gh; r.cellMm = cell;
         r.target = new int[n];
         for (int i = 0; i < n; i++) r.target[i] = fg[i] ? ColorLab.toRgb(lab[i * 3], lab[i * 3 + 1], lab[i * 3 + 2])

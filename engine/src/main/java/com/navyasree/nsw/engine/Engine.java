@@ -301,7 +301,7 @@ public final class Engine {
         // centre the design on (0,0)
         pat.name = "design";
         Result r = new Result();
-        r.pattern = Pattern.centred(pat);
+        r.pattern = Pattern.centred(pat, s.minStitchMm);
         r.gridW = gw; r.gridH = gh; r.cellMm = cell;
         r.target = new int[n];
         for (int i = 0; i < n; i++) r.target[i] = fg[i] ? ColorLab.toRgb(lab[i * 3], lab[i * 3 + 1], lab[i * 3 + 2])

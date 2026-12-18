@@ -45,13 +45,28 @@ public final class Pattern {
     public double lastY() { return size == 0 ? 0 : ys[size - 1]; }
 
     /** Copy of p moved so the centre of its extents is (0,0). */
-    public static Pattern centred(Pattern p) {
+    public static Pattern centred(Pattern p) { return centred(p, 0); }
+
+    /** Copy of p moved so the centre of its extents is (0,0), with every point put on the
+     *  0.1 mm grid that DST, EXP and PES files use. A stitch that comes out shorter than
+     *  minMm on that grid is dropped (a machine sews it as a knot or a thread break), unless
+     *  it is the first stitch after a jump, trim or colour change. */
+    public static Pattern centred(Pattern p, double minMm) {
         double[] e = p.extents();
-        double cx = (e[0] + e[2]) / 2, cy = (e[1] + e[3]) / 2;
+        double cx = Math.round((e[0] + e[2]) * 5) / 10.0, cy = Math.round((e[1] + e[3]) * 5) / 10.0;
         Pattern q = new Pattern();
         q.name = p.name;
         q.threads.addAll(p.threads);
-        for (int i = 0; i < p.size; i++) q.add(p.cmd[i], p.xs[i] - cx, p.ys[i] - cy);
+        long lx = 0, ly = 0;
+        byte lc = -1;
+        for (int i = 0; i < p.size; i++) {
+            long gx = Math.round((p.xs[i] - cx) * 10), gy = Math.round((p.ys[i] - cy) * 10);
+            if (minMm > 0 && p.cmd[i] == STITCH && lc == STITCH
+                    && Math.hypot(gx - lx, gy - ly) < minMm * 10 - 1e-6) continue;
+            q.add(p.cmd[i], gx / 10.0, gy / 10.0);
+            if (p.cmd[i] == STITCH || p.cmd[i] == JUMP) { lx = gx; ly = gy; }
+            lc = p.cmd[i];
+        }
         return q;
     }
 

@@ -68,6 +68,7 @@ Scored with `tools/score.py`: colour error ΔE between the thread preview and th
 | v1.9 own threads for lips, eyes and bindis; lips stay red, teeth white, eyes outlined | 6.1 / 5.1 ² | 0.90 / 0.85 ² | 34 (auto) | 442k | 1179 |
 | v1.10 faces no longer lose patches to the backdrop clean-up (light skin, stubble, ears and hair line are protected); no long stray lines across the background fill | – | – | – | – | +10% ³ |
 | v1.11 cut-out PNGs use their own transparency (no dark blobs, white backdrop stays white), small photos enlarged smoothly, no pale stripes on faces, pale shirts keep their colour, cleaner worksheet preview | – | – | – | – | – |
+| v1.12 small scraps of a thread that sit far from the rest of that thread, or next to a near-identical thread, are sewn in the neighbouring thread instead (about 7% fewer trims on test photos); no stitches under 0.3 mm in DST, EXP or PES files (points are put on the files' 0.1 mm grid before short stitches are dropped) | – | – | – | – | about −7% ⁴ |
 
 `tools/compare_with_reference.py` aligns the Wilcom worksheet image region by region and compares faces,
 garlands, jacket, kurta and sari. It showed that the Wilcom design was made from a different version of the
@@ -76,6 +77,9 @@ pixel match is not possible from this photo; differences are judged region by re
 | Wilcom reference | – | – | 19 | 436k | 404 |
 
 (v1.2 and later are scored against the enhanced picture they aim for.)
+⁴ Measured on four free sample photos (not the wedding photo): trims 1,417 → 1,315, 1,632 → 1,592,
+1,102 → 1,096 and 769 → 717, with the look unchanged; stitches under 0.3 mm after rounding went from
+3,000–6,400 per file to none.
 ¹ v1.4 also sharpens the faces in its target. Scored against the same unsharpened picture as v1.3,
 v1.4 is better on faces: colour error 4.9 vs 5.3, detail 0.845 vs 0.827.
 ² v1.5 deliberately moves colour toward the Wilcom stitch-out (lighter teal and hair, pinker sari,
